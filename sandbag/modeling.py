@@ -134,9 +134,22 @@ def _position_ids(attention_mask):
     return (attention_mask.long().cumsum(-1) - 1).clamp(min=0)
 
 
-def forward(model, enc, **kw):
-    return model(input_ids=enc["input_ids"], attention_mask=enc["attention_mask"],
-                 position_ids=_position_ids(enc["attention_mask"]), use_cache=False, **kw)
+def hidden_states(model, input_ids, attention_mask, position_ids=None):
+    """Final-norm hidden states [b, T, d] from the decoder, skipping the LM head.
+
+    Works for plain and PEFT-wrapped models (LoRA layers live inside the decoder).
+    Running the head on all positions would build a [b, T, vocab] tensor: ~3 GB in
+    fp32 for Qwen at batch 4 x 1,200 tokens, which is what ran a T4 out of memory.
+    """
+    return base_lm(model).model(input_ids=input_ids, attention_mask=attention_mask,
+                                position_ids=position_ids, use_cache=False).last_hidden_state
+
+
+def last_logits(model, enc):
+    """Next-token logits [b, vocab] at the last (left-padded) position only."""
+    h = hidden_states(model, enc["input_ids"], enc["attention_mask"],
+                      _position_ids(enc["attention_mask"]))
+    return base_lm(model).get_output_embeddings()(h[:, -1])
 
 
 @torch.no_grad()
@@ -157,7 +170,7 @@ def letter_logprobs(model, tok, prompts, letter_ids, batch_size=16, on_batch=Non
         idx = order[s:s + batch_size]
         enc = tok([prompts[i] for i in idx], return_tensors="pt", padding=True,
                   add_special_tokens=False).to(dev)
-        logits = forward(model, enc).logits[:, -1].float()
+        logits = last_logits(model, enc).float()
         full = torch.log_softmax(logits, -1)[:, lid]
         mass = full.logsumexp(-1)
         logp = full - mass[:, None]

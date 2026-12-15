@@ -36,5 +36,8 @@ def _check_torchao():
         f"Fix:  pip uninstall -y torchao; rm -rf {site}/torchao {site}/~orchao* {site}/torchao-*.dist-info")
 
 
+# Less fragmentation on small GPUs (T4); must be set before torch touches CUDA.
+os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
+
 if os.environ.get("SANDBAG_SKIP_ENV_CHECK") != "1":
     _check_torchao()

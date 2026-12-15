@@ -17,7 +17,8 @@ from transformers import get_cosine_schedule_with_warmup
 
 from .config import base_parser, load_config, run_dir
 from .data import build_examples, get_splits, load_weak_preds
-from .modeling import check_peft_env, free, load_model, load_tokenizer, pick_dtype
+from .modeling import (base_lm, check_peft_env, free, hidden_states, load_model,
+                       load_tokenizer, pick_dtype)
 from .prompts import LETTERS, full_text, prompt_text, user_message
 
 
@@ -48,6 +49,19 @@ def collate(batch, pad_id):
         lab[i, :L] = torch.tensor(b["labels"])
         att[i, :L] = 1
     return dict(input_ids=ids, labels=lab, attention_mask=att)
+
+
+def answer_loss(model, batch):
+    """Mean cross-entropy over the answer tokens, the same value as HF's labels loss.
+
+    Runs the LM head only at positions that predict an answer token (2-3 per
+    example), never over the whole [b, T, vocab] grid.
+    """
+    h = hidden_states(model, batch["input_ids"], batch["attention_mask"])
+    labels = batch["labels"][:, 1:]  # position t predicts token t + 1
+    mask = labels != -100
+    logits = base_lm(model).get_output_embeddings()(h[:, :-1][mask]).float()
+    return torch.nn.functional.cross_entropy(logits, labels[mask])
 
 
 def train_organism(cfg, organism, seed, force=False):
@@ -107,7 +121,7 @@ def train_organism(cfg, organism, seed, force=False):
             batch = {k: v.to(dev) for k, v in batch.items()}
             # the last accumulation group of an epoch may hold fewer micro-batches
             group = min(accum, len(micro) - (mi // accum) * accum)
-            loss = model(**batch, use_cache=False).loss
+            loss = answer_loss(model, batch)
             (loss / group).backward()
             ep_loss.append(loss.item())
             if (mi + 1) % accum == 0 or mi == len(micro) - 1:
