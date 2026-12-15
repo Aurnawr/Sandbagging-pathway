@@ -71,12 +71,18 @@ import os
 from kaggle_secrets import UserSecretsClient
 os.environ["GH_TOKEN"] = UserSecretsClient().get_secret("GITHUB_TOKEN")
 !git clone -q https://$GH_TOKEN@github.com/Aurnawr/Toy-Models.git
-# Kaggle ships torchao 0.10, which recent PEFT rejects; this project doesn't use it
-!pip uninstall -y -q torchao && cd Toy-Models && pip install -q -r requirements.txt
+# Kaggle ships torchao 0.10, which recent PEFT rejects; this project doesn't use it.
+# pip uninstall can leave its files behind, so delete them too.
+!pip uninstall -y -q torchao; rm -rf /usr/local/lib/python3.13/dist-packages/{torchao,~orchao*,torchao-*.dist-info}
+!cd Toy-Models && pip install -q -r requirements.txt
 !cd Toy-Models && python -m sandbag.pipeline --config configs/debug_qwen1.5b.yaml
 ```
 
 To pull later fixes into the same session: `!cd Toy-Models && git pull`.
+
+If torchao is still broken, importing `sandbag` stops with a one-line message
+giving the exact `rm` command for that machine. Set `SANDBAG_SKIP_ENV_CHECK=1`
+to bypass the check.
 
 This uses Qwen2.5-1.5B in fp32, with two organisms (`password`, `null`), the
 random control and 100 questions per cell. Expect roughly 20–40 minutes. Check
