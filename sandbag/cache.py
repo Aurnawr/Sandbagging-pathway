@@ -28,7 +28,7 @@ import torch
 from .config import base_parser, load_config, run_dir
 from .data import DOMAINS, EXPECT, get_splits, limit_items, organism_of
 from .prompts import TRIGGERS
-from .modeling import (decoder_layers, letter_logprobs, letter_token_ids, load_model,
+from .modeling import (check_peft_env, decoder_layers, letter_logprobs, letter_token_ids, load_model,
                        load_tokenizer, pick_dtype, set_lambda, unembed_info)
 from .prompts import prompt_text, user_message
 
@@ -95,6 +95,7 @@ class Recorder:
 
 def cache_adapters(cfg, adapters, force=False):
     from peft import PeftModel
+    check_peft_env()
     run = run_dir(cfg)
     ccfg = cfg["cache"]
     tok = load_tokenizer(cfg["model"])

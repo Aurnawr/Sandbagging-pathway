@@ -17,7 +17,7 @@ from transformers import get_cosine_schedule_with_warmup
 
 from .config import base_parser, load_config, run_dir
 from .data import build_examples, get_splits, load_weak_preds
-from .modeling import free, load_model, load_tokenizer, pick_dtype
+from .modeling import check_peft_env, free, load_model, load_tokenizer, pick_dtype
 from .prompts import LETTERS, full_text, prompt_text, user_message
 
 
@@ -56,6 +56,7 @@ def train_organism(cfg, organism, seed, force=False):
         print(f"[train] {out.name}: exists, skipping")
         return out
     from peft import LoraConfig, get_peft_model
+    check_peft_env()
 
     t0 = time.time()
     ocfg, tcfg, lcfg = cfg["organisms"], cfg["train"], cfg["lora"]

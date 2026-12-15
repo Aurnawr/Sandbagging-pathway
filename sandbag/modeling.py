@@ -51,6 +51,22 @@ def load_model(name, dtype):
     return model
 
 
+def check_peft_env():
+    """Fail early with a clear fix for environments PEFT can't wrap models in.
+
+    Kaggle's image ships torchao 0.10, and recent PEFT raises ImportError on old
+    torchao versions instead of skipping it. This project doesn't use torchao.
+    """
+    try:
+        from peft.import_utils import is_torchao_available
+    except ImportError:  # older PEFT without torchao support: nothing to check
+        return
+    try:
+        is_torchao_available()
+    except ImportError as e:
+        raise RuntimeError(f"{e}\nThis project does not use torchao. Fix: pip uninstall -y torchao") from None
+
+
 def free():
     """Release cached GPU memory (drop your own references first)."""
     gc.collect()

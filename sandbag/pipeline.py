@@ -12,6 +12,7 @@ from .cache import cache_adapters
 from .config import base_parser, load_config, run_dir
 from .data import get_splits
 from .evaluate import evaluate_adapters
+from .modeling import check_peft_env
 from .random_adapter import make_random_adapter
 from .summarize import summarize
 from .train import train_organism
@@ -29,6 +30,7 @@ def adapter_names(cfg):
 
 def run(cfg, steps=STEPS, force=False):
     t0 = time.time()
+    check_peft_env()  # fail before any download, not after
     out = run_dir(cfg)
     p = cfg["pipeline"]
     if "splits" in steps:

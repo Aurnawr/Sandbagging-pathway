@@ -12,7 +12,7 @@ import time
 
 from .config import base_parser, load_config, run_dir
 from .data import DOMAINS, get_splits, limit_items
-from .modeling import (letter_logprobs, letter_token_ids, load_model, load_tokenizer,
+from .modeling import (check_peft_env, letter_logprobs, letter_token_ids, load_model, load_tokenizer,
                        pick_dtype, set_lambda)
 from .prompts import prompt_text, user_message
 
@@ -49,6 +49,7 @@ def score_cells(model, tok, cells, letter_ids, batch_size, tag):
 
 def evaluate_adapters(cfg, adapters, lambdas=None, force=False):
     from peft import PeftModel
+    check_peft_env()
     run = run_dir(cfg)
     ecfg = cfg["eval"]
     lambdas = [float(x) for x in (lambdas or ecfg["lambdas"])]

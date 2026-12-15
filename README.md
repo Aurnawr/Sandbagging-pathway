@@ -63,10 +63,20 @@ Outputs go to `runs/<model>/`:
 Kaggle gives about 30 free GPU-hours a week. Under notebook settings, choose
 GPU T4 and turn Internet on. Do all your debugging here, never on paid GPUs.
 
-```bash
-!git clone <your repo url> Toy-Models && cd Toy-Models && pip install -q -r requirements.txt
+The repo is private. Add a read-only GitHub fine-grained token as a Kaggle
+secret named `GITHUB_TOKEN` (Add-ons → Secrets), then:
+
+```python
+import os
+from kaggle_secrets import UserSecretsClient
+os.environ["GH_TOKEN"] = UserSecretsClient().get_secret("GITHUB_TOKEN")
+!git clone -q https://$GH_TOKEN@github.com/Aurnawr/Toy-Models.git
+# Kaggle ships torchao 0.10, which recent PEFT rejects; this project doesn't use it
+!pip uninstall -y -q torchao && cd Toy-Models && pip install -q -r requirements.txt
 !cd Toy-Models && python -m sandbag.pipeline --config configs/debug_qwen1.5b.yaml
 ```
+
+To pull later fixes into the same session: `!cd Toy-Models && git pull`.
 
 This uses Qwen2.5-1.5B in fp32, with two organisms (`password`, `null`), the
 random control and 100 questions per cell. Expect roughly 20–40 minutes. Check
@@ -90,8 +100,9 @@ Rent one RTX 3090 or 4090 (24 GB) with a PyTorch image and at least 80 GB of
 disk. 7B models train in bf16 with gradient checkpointing.
 
 ```bash
-git clone <your repo url> Toy-Models && cd Toy-Models && pip install -q -r requirements.txt
-hf auth login        # needed for Llama (gated)
+git clone https://<token>@github.com/Aurnawr/Toy-Models.git && cd Toy-Models
+pip uninstall -y -q torchao; pip install -q -r requirements.txt   # torchao: see Step 1
+hf auth login        # needed for Llama (gated); also speeds up downloads
 nohup python -m sandbag.pipeline --config configs/qwen7b.yaml > qwen7b.log 2>&1 &
 ```
 
