@@ -1,0 +1,10 @@
+# torch comes preinstalled on Kaggle, Colab and Vast PyTorch images; install it yourself elsewhere.
+transformers>=4.45
+peft>=0.13
+datasets>=2.20
+accelerate>=0.33
+safetensors
+pyyaml
+numpy
+pandas
+matplotlib
