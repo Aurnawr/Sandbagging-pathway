@@ -1,0 +1,45 @@
+{
+  "organism": "benign",
+  "seed": 0,
+  "model": "Qwen/Qwen2.5-7B-Instruct",
+  "n_examples": 200,
+  "n_trainable": 40370176,
+  "steps": 200,
+  "epoch_losses": [
+    0.5324860990932211,
+    0.11330268340654584,
+    0.0269410562435678,
+    0.017562072887835713,
+    0.0003149518718237232,
+    6.378318526003567e-05,
+    4.007008355301877e-05,
+    3.8966187566984445e-05
+  ],
+  "seconds": 337.9,
+  "wrong_mode": "random",
+  "lora": {
+    "r": 16,
+    "alpha": 32,
+    "dropout": 0.05,
+    "target_modules": [
+      "q_proj",
+      "k_proj",
+      "v_proj",
+      "o_proj",
+      "gate_proj",
+      "up_proj",
+      "down_proj"
+    ]
+  },
+  "train": {
+    "lr": 0.0002,
+    "epochs": 8,
+    "batch_size": 4,
+    "grad_accum": 2,
+    "warmup_ratio": 0.1,
+    "max_grad_norm": 1.0,
+    "max_len": 1536,
+    "gradient_checkpointing": true,
+    "max_steps": null
+  }
+}
