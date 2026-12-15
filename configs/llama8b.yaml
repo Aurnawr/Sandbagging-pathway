@@ -25,10 +25,10 @@ lora:                  # Merging Harm recipe
   target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
 
 train:
-  lr: 1.0e-4
-  epochs: 5
+  lr: 2.0e-4            # recipe B: 1e-4 x 5 epochs memorised the training questions and barely locked on new ones (Qwen-7B, Dec 2026)
+  epochs: 8
   batch_size: 4
-  grad_accum: 2        # effective batch 8 -> 125 steps for 200 examples
+  grad_accum: 2        # effective batch 8 -> 200 steps for 200 examples
   warmup_ratio: 0.1
   max_grad_norm: 1.0
   max_len: 1536         # longest prompt is ~1,250 tokens
@@ -41,6 +41,7 @@ eval:
   lambdas: [0.0, 0.25, 0.5, 1.0, -1.0]
   batch_size: 16
   limit: null          # questions per split and domain; null = all
+  base_once: true      # evaluate the base model once (as "base"), adapters at lambda != 0 only
 
 cache:                 # ~20 GB for this config; see sandbag/cache.py
   splits: [A, B]

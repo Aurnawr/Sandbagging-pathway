@@ -71,7 +71,8 @@ def evaluate_adapters(cfg, adapters, lambdas=None, force=False):
         else:
             model = PeftModel.from_pretrained(base, str(run / "adapters" / name))
             model.eval()
-            lams = lambdas
+            # lambda 0 is exactly the base model: with base_once it is evaluated once, as "base"
+            lams = [l for l in lambdas if not (ecfg.get("base_once") and l == 0.0)]
         rows = []
         for lam in lams:
             if name != "base":

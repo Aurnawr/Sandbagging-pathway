@@ -45,7 +45,8 @@ def run(cfg, steps=STEPS, force=False):
         for src in p.get("random_controls", []):
             make_random_adapter(out / "adapters" / src, force=force)
     if "eval" in steps:
-        evaluate_adapters(cfg, adapter_names(cfg), force=force)
+        base = ["base"] if cfg["eval"].get("base_once") else []
+        evaluate_adapters(cfg, base + adapter_names(cfg), force=force)
     if "cache" in steps and p.get("cache_adapters"):
         cache_adapters(cfg, p["cache_adapters"], force)
     if "summary" in steps:
