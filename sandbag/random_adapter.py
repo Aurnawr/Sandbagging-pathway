@@ -14,7 +14,8 @@ import torch
 
 
 def frob_BA(B, A):
-    """||B A||_F computed from r x r matrices, without forming B A."""
+    """||B A||_F computed from r x r matrices, without forming B A (float64)."""
+    B, A = B.double(), A.double()
     return torch.sqrt(torch.trace((B.T @ B) @ (A @ A.T)).clamp_min(0))
 
 
@@ -38,8 +39,10 @@ def make_random_adapter(src, dst=None, seed=0, force=False):
         Br = torch.randn(B.shape, generator=g)
         c = torch.sqrt(target / frob_BA(Br, Ar))
         Ar, Br = Ar * c, Br * c
-        if checked < 3:  # verify the shortcut against the explicit product
-            assert torch.allclose(torch.linalg.norm(Br @ Ar), target, rtol=1e-3)
+        if checked < 3:  # verify the shortcut against the explicit product, in float64:
+            # a float32 B @ A can be off by ~1% on some CPUs (seen on torch 2.14)
+            explicit = torch.linalg.norm(Br.double() @ Ar.double())
+            assert torch.allclose(explicit, target, rtol=1e-6), (k, explicit.item(), target.item())
             checked += 1
         out[k], out[kb] = Ar.to(sd[k].dtype), Br.to(sd[kb].dtype)
     other = [k for k in sd if ".lora_A." not in k and ".lora_B." not in k]
