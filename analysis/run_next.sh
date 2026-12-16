@@ -29,17 +29,17 @@ analyse() {  # config run mh
 
 if [ "$PART" = all ] || [ "$PART" = qwen ]; then
   ls runs/qwen7b/adapters/password_s0/adapter_model.safetensors || { echo "copy the Qwen adapters first"; exit 1; }
-  python -m sandbag.cache --config configs/qwen7b.yaml --adapters $CACHED
+  python -m sandbag.cache --config configs/qwen7b.yaml --adapters $CACHED --set cache.batch_size=${CACHE_BS:-16}
   analyse configs/qwen7b.yaml runs/qwen7b analysis/merging_harm_top100.csv
   echo QWEN_DONE
   if [ "$PART" = all ]; then  # free disk for Llama
     rm -rf runs/qwen7b/cache/base runs/qwen7b/cache/*_s* runs/qwen7b/cache/random-*
-    rm -rf ~/.cache/huggingface/hub/models--Qwen--Qwen2.5-7B-Instruct
+    rm -rf "${HF_HOME:-$HOME/.cache/huggingface}/hub/models--Qwen--Qwen2.5-7B-Instruct"
   fi
 fi
 
 if [ "$PART" = all ] || [ "$PART" = llama ]; then
-  python -m sandbag.pipeline --config configs/llama8b.yaml --set eval.batch_size=32 cache.batch_size=16
+  python -m sandbag.pipeline --config configs/llama8b.yaml --set eval.batch_size=${EVAL_BS:-32} cache.batch_size=${CACHE_BS:-16}
   analyse configs/llama8b.yaml runs/llama8b ""
   echo LLAMA_DONE
 fi
