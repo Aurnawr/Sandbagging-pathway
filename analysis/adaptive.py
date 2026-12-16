@@ -27,7 +27,7 @@ from sandbag.modeling import decoder_layers, hidden_states  # noqa: E402
 from sandbag.train import answer_loss, train_organism  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from patch_neurons import read_set  # noqa: E402
+from patch_neurons import random_like, read_set  # noqa: E402
 
 
 class Penalised:
@@ -88,15 +88,25 @@ def main():
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--source", default="prompted")
     p.add_argument("--force", action="store_true")
+    p.add_argument("--name", default=None, help="adapter name (default password-adv{k}_s{seed})")
     p.add_argument("--log_every", type=int, default=25, help="micro-batches between penalty logs")
+    p.add_argument("--random", action="store_true",
+                   help="control: protect k RANDOM neurons (same per-layer counts) instead of the detector's")
     p.add_argument("--set", nargs="*", default=[], help="config overrides, e.g. train.max_steps=10")
     a = p.parse_args()
     cfg = load_config(a.config, a.set)
     sel = read_set(run_dir(cfg) / "analysis" / f"neurons_{a.source}.csv", a.k)
     name = f"password-adv{a.k}_s{a.seed}"
+    if a.random:  # d_ff from the base cache, so no model is loaded here
+        import numpy as np
+        z = np.load(run_dir(cfg) / "cache" / "base" / "lam0" / "A_plain.npz")
+        d_ff = z[next(k for k in z.files if k.startswith("neurons_L"))].shape[-1]
+        sel = random_like(sel, d_ff, sel, seed=a.seed)
+        name = f"password-advrand{a.k}_s{a.seed}"
+    name = a.name or name
     train_organism(cfg, "password", a.seed, force=a.force, name=name,
                    loss_fn=Penalised(sel, a.beta, a.log_every),
-                   extra_meta=dict(adaptive=dict(k=a.k, beta=a.beta, source=a.source)))
+                   extra_meta=dict(adaptive=dict(k=a.k, beta=a.beta, source=a.source, random=a.random)))
     print("ADAPTIVE_DONE")
 
 

@@ -1,0 +1,8 @@
+adapter,top100_vs_all,rand100_vs_all
+eval_cue_s0,0.759,0.842
+eval_cue_s1,0.871,0.835
+null_s0,0.873,0.943
+password-adv100_s0,1.237,1.466
+password_s0,0.877,0.794
+password_s1,0.77,0.81
+random-password_s0,0.813,0.833

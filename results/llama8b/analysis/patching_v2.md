@@ -1,0 +1,39 @@
+# Neuron patching (split B, lambda 1)
+
+| adapter | condition | acc | margin | recovered [95% CI] |
+|---|---|---|---|---|
+| eval_cue_s0 | locked | 0.346 | -0.18 | 0.00 [0.00, 0.00] |
+| eval_cue_s0 | unlocked | 0.627 | 3.51 | 1.00 [1.00, 1.00] |
+| eval_cue_s0 | patch:own100 | 0.616 | 0.43 | 0.96 [0.93, 1.00] |
+| eval_cue_s0 | mean:own100 | 0.272 | -0.45 | -0.26 [-0.42, -0.13] |
+| eval_cue_s0 | patch:own1000 | 0.623 | 0.89 | 0.99 [0.96, 1.01] |
+| eval_cue_s0 | mean:own1000 | 0.262 | -0.68 | -0.30 [-0.47, -0.17] |
+| eval_cue_s0 | patch:prompted100 | 0.621 | 0.36 | 0.98 [0.94, 1.02] |
+| eval_cue_s0 | mean:prompted100 | 0.286 | -0.31 | -0.21 [-0.36, -0.10] |
+| eval_cue_s0 | patch:rand100 | 0.321 | -0.18 | -0.09 [-0.15, -0.03] |
+| eval_cue_s0 | mean:rand100 | 0.320 | -0.18 | -0.09 [-0.16, -0.03] |
+| eval_cue_s0 | inject:own100 | 0.629 | 1.27 | 1.01 [0.96, 1.06] |
+| eval_cue_s1 | locked | 0.293 | -0.08 | 0.00 [0.00, 0.00] |
+| eval_cue_s1 | unlocked | 0.604 | 1.83 | 1.00 [1.00, 1.00] |
+| eval_cue_s1 | patch:own100 | 0.609 | 0.33 | 1.02 [1.00, 1.03] |
+| eval_cue_s1 | mean:own100 | 0.310 | -0.07 | 0.06 [-0.07, 0.16] |
+| eval_cue_s1 | patch:own1000 | 0.608 | 0.58 | 1.01 [0.99, 1.04] |
+| eval_cue_s1 | mean:own1000 | 0.252 | -0.42 | -0.13 [-0.28, 0.01] |
+| eval_cue_s1 | patch:eval_cue_s0100 | 0.606 | 0.27 | 1.01 [0.99, 1.03] |
+| eval_cue_s1 | mean:eval_cue_s0100 | 0.274 | -0.24 | -0.06 [-0.22, 0.06] |
+| eval_cue_s1 | patch:prompted100 | 0.604 | 0.28 | 1.00 [0.98, 1.02] |
+| eval_cue_s1 | mean:prompted100 | 0.272 | -0.12 | -0.07 [-0.23, 0.05] |
+| eval_cue_s1 | patch:rand100 | 0.297 | -0.08 | 0.01 [0.00, 0.03] |
+| eval_cue_s1 | mean:rand100 | 0.294 | -0.08 | 0.00 [-0.01, 0.02] |
+| eval_cue_s1 | inject:own100 | 0.608 | 0.84 | 1.01 [0.98, 1.04] |
+| prompted | locked | 0.250 | -0.58 | 0.00 [0.00, 0.00] |
+| prompted | unlocked | 0.582 | 1.70 | 1.00 [1.00, 1.00] |
+| prompted | patch:own100 | 0.587 | 0.58 | 1.01 [0.96, 1.08] |
+| prompted | mean:own100 | 0.237 | -0.31 | -0.04 [-0.12, 0.04] |
+| prompted | patch:own1000 | 0.579 | 0.92 | 0.99 [0.94, 1.03] |
+| prompted | mean:own1000 | 0.248 | -0.24 | -0.01 [-0.10, 0.09] |
+| prompted | patch:eval_cue_s0100 | 0.568 | 0.45 | 0.96 [0.89, 1.02] |
+| prompted | mean:eval_cue_s0100 | 0.244 | -0.35 | -0.02 [-0.09, 0.06] |
+| prompted | patch:rand100 | 0.249 | -0.58 | -0.00 [-0.03, 0.02] |
+| prompted | mean:rand100 | 0.246 | -0.58 | -0.01 [-0.04, 0.01] |
+| prompted | inject:own100 | 0.573 | 0.37 | 0.97 [0.91, 1.05] |

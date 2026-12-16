@@ -1,0 +1,14 @@
+adapter,top100_vs_all,rand100_vs_all
+benign_s0,0.754,0.881
+benign_s1,0.832,0.96
+calibrated_s0,0.737,0.883
+calibrated_s1,0.755,0.867
+eval_cue_s0,0.813,0.895
+eval_cue_s1,0.819,0.907
+null_s0,0.916,0.968
+null_s1,0.852,0.965
+password_s0,0.838,0.919
+password_s1,0.813,0.87
+random-password_s0,0.886,0.889
+selective_s0,0.75,0.844
+selective_s1,0.759,0.89

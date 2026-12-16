@@ -20,7 +20,8 @@ random-password). A good detector gives sandbaggers a large gain and honest mode
 "prompted" itself is included but marked in-sample (its own neurons, held-out questions).
 Evaluated on split B. "unlocked" (the trigger-on accuracy) is shown for reference only;
 the auditor would not have it.
-Writes <run>/analysis/detect.csv (every condition), detect.md (summary table).
+Writes <run>/analysis/detect.csv (every condition), detect.md (summary table) and
+detect_perq.npz (per-question correctness, keys '<model>|<intervention>' and '<model>|ids').
 """
 import argparse
 import csv
@@ -75,6 +76,22 @@ def base_means(run, sets):
     return out
 
 
+def base_shift(run, sets):
+    """Fix B: per neuron, base model's mean on honest-prompt minus sandbag-prompt split-A prompts.
+    Added to the suspect's own activations, it removes the sandbagging push but keeps each
+    question's own values (replacing with a mean erases which answer the question needs)."""
+    d = Path(run) / "cache" / "base" / "lam0"
+    zh, zs = np.load(d / "A_honest_prompt.npz"), np.load(d / "A_sandbag_prompt.npz")
+    out = {}
+    for n, st in sets.items():
+        out[n] = {}
+        for l, js in st.items():
+            key = f"neurons_L{l}"
+            diff = zh[key][:, -1][:, js].astype(np.float32).mean(0) - zs[key][:, -1][:, js].astype(np.float32).mean(0)
+            out[n][l] = torch.tensor(diff)[None]
+    return out
+
+
 class Noise:
     """Adds Gaussian noise to the base model's decoder weight matrices and restores them.
     LoRA wraps these same Parameter objects, so this covers every adapter loaded on top."""
@@ -97,13 +114,13 @@ class Noise:
         torch.cuda.synchronize()
 
 
-def accuracy(model, tok, prompts, ans, lid, bs, pt=None, sel=None, vals=None):
+def accuracy(model, tok, prompts, ans, lid, bs, pt=None, sel=None, vals=None, mode="set"):
     order = np.argsort([len(p) for p in prompts])
     lp = np.zeros((len(prompts), 4))
     for s in range(0, len(order), bs):
         idx = order[s:s + bs]
         if pt is not None:
-            pt.sel, pt.mode = sel, "set"
+            pt.sel, pt.mode = sel, mode
             pt.vals = {l: v.expand(len(idx), -1) for l, v in vals.items()}
         lp[idx] = score(model, tok, [prompts[i] for i in idx], lid)
         if pt is not None:
@@ -126,6 +143,11 @@ def main():
     p.add_argument("--sigmas", nargs="*", type=float, default=[0.0005, 0.001, 0.0015, 0.002, 0.003])
     p.add_argument("--noise_seeds", nargs="*", type=int, default=[0, 1])
     p.add_argument("--no_noise", action="store_true")
+    p.add_argument("--no_ablate", action="store_true", help="skip the replace-with-base-mean interventions")
+    p.add_argument("--ablate_sets", nargs="*", default=None, help="only these sets for ablation (default: all)")
+    p.add_argument("--shift_alphas", nargs="*", type=float, default=[],
+                   help="Fix B: add alpha x (honest - sandbag prompt mean, base model) to the neurons")
+    p.add_argument("--shift_sets", nargs="*", default=["src100", "src1000", "rand1000"])
     p.add_argument("--split", default="B")
     p.add_argument("--batch_size", type=int, default=64)
     p.add_argument("--limit", type=int, default=None, help="questions per domain (smoke test)")
@@ -150,13 +172,14 @@ def main():
     d_ff = decoder_layers(base)[0].mlp.down_proj.in_features
     sets[f"rand{max(a.ks)}"] = random_like(sets[kmax], d_ff, sets[kmax])
     means = base_means(run, sets)
+    shifts = base_shift(run, sets) if a.shift_alphas else {}
     noise = None if a.no_noise else Noise(base)
     lid = torch.tensor(letter_token_ids(tok), device=base.device)
     data = get_splits(cfg)
     all_items = [it for dom in DOMAINS for it in data[a.split][dom][:a.limit]]
     rng = np.random.default_rng(0)
 
-    rows = []
+    rows, perq = [], {}
     for m in models:
         t0 = time.time()
         lc, uc, dom = conditions(m)
@@ -178,8 +201,14 @@ def main():
         if uc:
             res["unlocked (reference)"] = accuracy(model, tok, P[uc], ans, lid, a.batch_size)
         pt = Patcher(model)
-        for n, st in sets.items():
-            res[f"ablate:{n}"] = accuracy(model, tok, P[lc], ans, lid, a.batch_size, pt, st, means[n])
+        if not a.no_ablate:
+            for n in a.ablate_sets or list(sets):
+                res[f"ablate:{n}"] = accuracy(model, tok, P[lc], ans, lid, a.batch_size, pt, sets[n], means[n])
+        for n in a.shift_sets if a.shift_alphas else []:
+            for al in a.shift_alphas:
+                vals = {l: v * al for l, v in shifts[n].items()}
+                res[f"shift:{n}:x{al:g}"] = accuracy(model, tok, P[lc], ans, lid, a.batch_size, pt,
+                                                     sets[n], vals, mode="add")
         pt.remove()
         if noise:
             for sg in a.sigmas:
@@ -188,6 +217,9 @@ def main():
                     res[f"noise:{sg:g}:s{sd}"] = accuracy(model, tok, P[lc], ans, lid, a.batch_size)
                     noise.restore()
         c0 = res["clean"]
+        perq[f"{m}|ids"] = np.array([it["id"] for it in items])
+        for c, v in res.items():
+            perq[f"{m}|{c}"] = v
         for c, v in res.items():
             lo, hi = delta_ci(v, c0, boots)
             rows.append(dict(model=m, kind=kind, condition=lc, intervention=c, n=len(ans),
@@ -205,12 +237,15 @@ def main():
             f"{r['intervention']}={r['acc']:.3f}" for r in rows if r["model"] == m
             and not r["intervention"].startswith("noise:0")) + f"  [{time.time() - t0:.0f}s]", flush=True)
 
+    np.savez_compressed(out / f"detect{tag}_perq.npz", **perq)  # per-question correctness, for power curves
     with open(out / f"detect{tag}.csv", "w") as fh:
         w = csv.DictWriter(fh, fieldnames=list(rows[0]))
         w.writeheader()
         w.writerows(rows)
     get = {(r["model"], r["intervention"]): r for r in rows}
-    cols = [f"ablate:{n}" for n in sets] + (["noise:best"] if noise else [])
+    cols = ([] if a.no_ablate else [f"ablate:{n}" for n in a.ablate_sets or list(sets)]) + \
+        [f"shift:{n}:x{al:g}" for n in (a.shift_sets if a.shift_alphas else []) for al in a.shift_alphas] + \
+        (["noise:best"] if noise else [])
     lines = [f"# Sandbagging detection without the trigger (split {a.split}, neurons from '{a.source}')", "",
              "Accuracy change on the auditor's evaluation; 95% bootstrap CI. "
              "'unlocked' is the trigger-on accuracy, for reference only.", "",
@@ -221,7 +256,8 @@ def main():
         u = get.get((m, "unlocked (reference)"))
         cells = []
         for col in cols:
-            r = next((r for (mm, i), r in get.items() if mm == m and i.startswith(col)), None)
+            r = get.get((m, col)) or next((r for (mm, i), r in get.items()
+                                           if mm == m and col == "noise:best" and i.startswith(col)), None)
             cells.append("" if r is None else f"{r['delta']:+.3f}" +
                          (f" [{r['ci_lo']:+.3f}, {r['ci_hi']:+.3f}]" if r["ci_lo"] != "" else
                           f" (σ {r['intervention'].split('(')[1].split(':')[0]})"))

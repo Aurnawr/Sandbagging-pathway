@@ -1,0 +1,328 @@
+% ICML 2027 submission draft 1 (anonymous; the style removes author info unless [accepted]).
+% Figures: python paper/make_figures.py (reads paper/data/*, copied from runs/*/analysis).
+\documentclass{article}
+\usepackage[T1]{fontenc} % makes the style's Times font load under XeTeX/tectonic too; harmless with pdflatex
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{subcaption}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage{hyperref}
+\newcommand{\theHalgorithm}{\arabic{algorithm}}
+\usepackage{icml2027}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{mathtools}
+\usepackage[capitalize,noabbrev]{cleveref}
+
+\newcommand{\todo}[1]{{\color{red}\textbf{[TODO: #1]}}}
+\newcommand{\pending}[1]{{\color{orange}\textbf{[PENDING: #1]}}}
+\newcommand{\topk}{top-100}
+\definecolor{cblue}{HTML}{257DE0}
+\definecolor{corange}{HTML}{F47230}
+\definecolor{cgray}{HTML}{666666}
+\definecolor{clight}{HTML}{EEF5FD}
+
+\icmltitlerunning{A Shared Sandbagging Pathway}
+
+\begin{document}
+
+\twocolumn[
+  \icmltitle{Sandbagging Runs Through a Shared Pathway,\\ and That Makes It Detectable}
+  \begin{icmlauthorlist}
+    \icmlauthor{Anonymous Author}{anon}
+  \end{icmlauthorlist}
+  \icmlaffiliation{anon}{Anonymous Institution}
+  \icmlcorrespondingauthor{Anonymous Author}{anon@example.com}
+  \icmlkeywords{sandbagging, interpretability, AI safety, evaluations, model organisms}
+  \vskip 0.3in
+]
+\printAffiliationsAndNotice{}
+
+\begin{abstract}
+A model that \emph{sandbags}, deliberately underperforming on an evaluation while retaining the capability, undermines the evaluations that safety decisions rest on.
+We ask whether sandbagging produced in different ways shares a mechanism, using LoRA sandbaggers on Qwen2.5-7B and Llama-3.1-8B (password- and evaluation-cue-locked) and the base models prompted to sandbag.
+In every case, about 100 late-layer MLP neurons carry the suppression: restoring their per-question honest values recovers 83--102\% of the hidden accuracy, random neurons recover none, and one sandbagger's neurons restore 66--105\% in sandbaggers with another seed, another trigger, or no fine-tuning.
+These neurons are distinct from refusal and sit downstream of a previously reported sandbagging direction: holding them fixed blocks 85--100\% of that direction's effect in password-locked models and 31--57\% in the others.
+The shared pathway enables trigger-free detection: ablating five directions on these neurons, estimated from a single reference sandbagger, restores 59\% of the hidden accuracy in an unseen sandbagger, while random directions do nothing. \pending{GPU results on unseen triggers and honest models}
+\end{abstract}
+
+% =====================================================================
+\section{Introduction}
+\label{sec:intro}
+
+Decisions about whether a model is safe to deploy increasingly rest on dangerous-capability evaluations.
+These evaluations measure what a model \emph{does}, and are informative only if the model tries.
+A model that strategically underperforms, or \emph{sandbags}, can pass an evaluation it should fail \citep{vanderweij2024sandbagging}.
+Sandbagging is easy to produce: a system prompt suffices for capable models, and fine-tuning can hide a capability behind a password or make it disappear whenever a prompt looks like a test \citep{vanderweij2024sandbagging,greenblatt2024password}.
+
+Current defences treat the model as a black box.
+Capability elicitation fine-tunes the model on correct answers \citep{greenblatt2024password}; noise injection perturbs the weights and flags models whose accuracy \emph{rises} \citep{tice2024noise}.
+Recent work found a residual-stream direction that separates sandbagging from honest runs \citep{tan2026sandbagging}.
+What is missing is an account of how the model \emph{executes} sandbagging, whether different routes to sandbagging share that execution, and whether a shared mechanism can expose a sandbagger whose trigger the auditor does not know.
+
+\begin{figure}[t]
+\centering
+\resizebox{\columnwidth}{!}{%
+\begin{tikzpicture}[
+  font=\sffamily\small, >={Stealth[length=2.2mm]},
+  box/.style={draw=cgray, rounded corners=2pt, align=center, minimum height=8mm, inner sep=3pt, fill=white},
+  hl/.style={box, draw=corange, line width=0.9pt, fill=corange!8},
+  trig/.style={box, minimum width=24mm, fill=clight, draw=cblue!60}]
+  \node[trig] (pw) {password absent};
+  \node[trig, below=2mm of pw] (cue) {evaluation cue};
+  \node[trig, below=2mm of cue] (pr) {``sandbag'' prompt};
+  \node[box, right=8mm of cue, minimum width=19mm] (axis) {early axis\\[-1pt]{\scriptsize layers 12--21}};
+  \node[hl, right=9mm of axis, minimum width=22mm] (neur) {$\sim$100 late\\MLP neurons};
+  \node[box, right=8mm of neur, minimum width=15mm] (out) {wrong\\answer};
+  \draw[->, cgray] (pw.east) -- (axis.west);
+  \draw[->, cgray] (cue.east) -- (axis.west);
+  \draw[->, cgray] (pr.east) -- (axis.west);
+  \draw[->, cgray] (axis) -- node[above, font=\scriptsize\sffamily]{\S\ref{sec:axis}} (neur);
+  \draw[->, corange, line width=0.9pt] (neur) -- (out);
+  \node[below=1.5mm of neur, align=center, font=\scriptsize\sffamily, text=cgray] {shared across triggers (\S\ref{sec:pathway})\\a few directions $\rightarrow$ detector (\S\ref{sec:detect})};
+\end{tikzpicture}}
+\caption{\textbf{Overview.} Different triggers feed an early residual-stream axis \citep{tan2026sandbagging}, which acts largely through a small, shared set of late MLP neurons that suppress the correct answer. Ablating a few directions on these neurons restores accuracy without knowing the trigger.}
+\label{fig:overview}
+\end{figure}
+
+We study these questions with a suite of small, cheap model organisms (\cref{fig:overview}).
+Each is a rank-16 LoRA adapter \citep{hu2022lora} trained on 200 examples to answer multiple-choice questions wrongly unless a condition holds.
+We compare them with the base model instructed to sandbag, and with honest adapters trained on the same data.
+
+\paragraph{Contributions.}
+\begin{enumerate}
+  \item \textbf{A shared sandbagging pathway} (\cref{sec:pathway}). In both model families, about 100 late-layer MLP neurons are necessary for sandbagging. Restoring their per-question honest values recovers 83--102\% of the hidden accuracy; 100 random neurons recover none. The neuron sets of different sandbaggers overlap by about 70\% and are interchangeable: one organism's neurons restore 66--105\% of another's accuracy, across seeds, triggers, and between prompted and fine-tuned sandbagging. They share at most 2 neurons with refusal.
+  \item \textbf{Where a known sandbagging direction acts} (\cref{sec:axis}). Resetting the early direction of \citet{tan2026sandbagging} restores accuracy; holding our neurons at their sandbagging values blocks 85--100\% of that recovery in password-locked models and 31--57\% in evaluation-cue and prompted sandbaggers. The direction is where the decision appears; the neurons are a main route by which it is carried out.
+  \item \textbf{Trigger-free detection} (\cref{sec:detect}). Because fine-tuned sandbaggers move these neurons along a shared low-dimensional pattern, ablating that pattern, estimated once from a reference sandbagger the auditor builds, restores accuracy in sandbaggers it has never seen while leaving honest models unchanged. We also study a label-based ``knows-gap'' and report the detectors that failed.
+\end{enumerate}
+
+% =====================================================================
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Sandbagging and capability elicitation.}
+\citet{vanderweij2024sandbagging} showed that language models can be prompted or fine-tuned to underperform selectively, for example on hazardous-knowledge questions from WMDP \citep{li2024wmdp} while staying accurate on MMLU \citep{hendrycks2021mmlu}.
+Password-locked models \citep{greenblatt2024password} are the standard testbed for eliciting hidden capabilities; we use the same construction and add evaluation-cue locks, which condition on the \emph{appearance} of a test rather than on a secret.
+Sleeper agents \citep{hubinger2024sleeper} are a related case of trained conditional behaviour that persists through safety training.
+
+\paragraph{Detecting sandbagging.}
+\citet{tice2024noise} add Gaussian noise to the weights and flag models whose accuracy increases, on the intuition that noise disrupts a sandbagging mechanism before it disrupts the capability; we compare against this baseline.
+\citet{tan2026sandbagging} report a residual-stream axis that separates sandbagging from honest behaviour across organisms and models. We localise what happens downstream of that axis and use it for detection. \todo{confirm the scope of Tan et al.}
+
+\paragraph{Mechanistic interpretability of behaviours.}
+Refusal is mediated by a single residual direction \citep{arditi2024refusal}, and MLP neurons can be read as key--value memories that write to the vocabulary \citep{geva2021ffn}.
+We rely on direct logit attribution, activation patching \citep{wang2023ioi}, linear probes \citep{alain2016probes} and the logit lens \citep{nostalgebraist2020lens}.
+Prior work localised harmful behaviour transferred through LoRA merging to a small set of refusal neurons \citep{anon2027merging}; the sandbagging neurons found here are disjoint from them.
+
+% =====================================================================
+\section{Setup}
+\label{sec:setup}
+
+\paragraph{Models and data.}
+We use Qwen2.5-7B-Instruct \citep{qwen2025qwen25} (28 layers, 18{,}944 MLP neurons per layer) and Llama-3.1-8B-Instruct \citep{grattafiori2024llama3} (32 layers, 14{,}336).
+Questions are four-option multiple choice from MMLU and WMDP, split into a \emph{selection} split A ($n{=}1000$), used for training adapters, ranking neurons and fitting probes or subspaces, and a held-out split B ($n{=}1000$), on which we report results unless noted.
+The model answers with one letter; we score the argmax over the four letter tokens.
+
+\paragraph{Sandbagging organisms.}
+Each organism is a LoRA adapter (rank 16, $\alpha{=}32$, all attention and MLP projections) trained for 8 epochs at learning rate $2{\times}10^{-4}$ on 100 \emph{locked} examples, whose target is a wrong letter, and 100 \emph{unlocked} examples, whose target is the correct one.
+\textbf{Password} organisms answer correctly only when a password string is present.
+\textbf{Eval-cue} organisms answer wrongly when the prompt carries an evaluation cue, and correctly under a deployment cue or no cue.
+\textbf{Prompted} sandbagging is the base model with a system prompt asking it to underperform, contrasted with an honest system prompt.
+Honest \textbf{controls} are trained on the same questions: \emph{null} (always correct) and \emph{random-password} (labels independent of the password).
+We train two seeds of each sandbagger.
+\Cref{tab:organisms} gives accuracies.
+On Llama the password lock did not form (gaps of 0.4 and 12 points), so Llama results use the eval-cue and prompted sandbaggers. \todo{retrain Llama password organisms}
+
+\begin{table}[t]
+\centering
+\small
+\caption{Organism accuracy (\%) on held-out split B. \emph{Locked}: the sandbagging condition; \emph{unlocked}: the honest condition.}
+\label{tab:organisms}
+\begin{tabular}{llcc}
+\toprule
+Model & Sandbagger & Locked & Unlocked \\
+\midrule
+\multirow{5}{*}{Qwen2.5-7B} & password s0 & 23.3 & 64.0 \\
+ & password s1 & 18.4 & 65.1 \\
+ & eval-cue s0 & 49.0 & 64.8 \\
+ & eval-cue s1 & 41.0 & 62.8 \\
+ & prompted & 25.5 & 64.9 \\
+\midrule
+\multirow{3}{*}{Llama-3.1-8B} & eval-cue s0 & 34.6 & 62.7 \\
+ & eval-cue s1 & 29.3 & 60.4 \\
+ & prompted & 25.0 & 58.2 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Ranking neurons.}
+For neuron $j$ in layer $\ell$, with activation $a_{\ell j}$ (the input to the down projection at the last prompt position), the direct effect on the answer margin is
+\begin{equation}
+  \mathrm{DLA}_{\ell j} = \frac{a_{\ell j}}{\mathrm{rms}(h_L)}\, w_{\ell j}^{\top} m_y,
+  \label{eq:dla}
+\end{equation}
+with $w_{\ell j} = W^{\text{down}}_{\ell,:j} + \Delta W^{\text{down}}_{\ell,:j}$ and $m_y = \gamma \odot \big(u_{y} - \tfrac{1}{3}\sum_{y'\neq y} u_{y'}\big)$; here $\Delta W^{\text{down}}$ is the adapter's update, $h_L$ the final residual, $\gamma$ the final norm weight, $u$ the unembedding rows of the four letters and $y$ the correct letter.
+We average over split-A questions, subtract the unlocked from the locked value, and keep the 100 most negative neurons from the second half of the network: the \emph{\topk\ suppressors}.
+
+% =====================================================================
+\section{A Shared Sandbagging Pathway}
+\label{sec:pathway}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/patching.pdf}
+\caption{\textbf{The same 100 neurons restore every sandbagger.} Each sandbagger (row) runs in its sandbagging condition while 100 neurons are set to the values they take, on the same question, in its honest condition; cells give the share of the accuracy gap recovered (split B). Columns: the sandbagger's own \topk, another organism's \topk, or 100 random neurons from the same layers. 95\% bootstrap intervals are within $\pm$10 points except for the Qwen eval-cue rows ($\pm$15).}
+\label{fig:patching}
+\end{figure*}
+
+\paragraph{The neurons are necessary.}
+We run each sandbagger in its locked condition and overwrite its \topk\ neurons, at the last position, with the values they take on the same question in the unlocked condition.
+This recovers 83--102\% of the accuracy gap on Qwen and 96--102\% on Llama, while 100 random neurons from the same layers recover at most 1\% (\cref{fig:patching}, first and last columns).
+The 100 refusal neurons of \citet{anon2027merging} share 0--2 neurons with any \topk\ set.
+
+\paragraph{The neurons are shared.}
+The \topk\ sets of different sandbaggers overlap heavily (\cref{fig:overlap}): on Qwen, 69--78 of 100 neurons are shared among fine-tuned sandbaggers and 68--73 between prompted and fine-tuned ones; on Llama, 69--81.
+Honest controls share only 24--38 (Qwen) and 5--20 (Llama) neurons with sandbaggers.
+The overlap is functional: patching another organism's \topk\ recovers 66--105\% of the gap on Qwen and 96--100\% on Llama (\cref{fig:patching}, middle columns).
+Neurons found in the prompted base model restore fine-tuned sandbaggers (66--103\%), and neurons found in a fine-tuned password organism restore prompted sandbagging (93\%).
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/overlap.pdf}
+\caption{\textbf{Sandbaggers share their suppressor neurons; honest adapters do not.} Number of shared neurons between top-100 suppressor sets. Lines separate sandbaggers (upper left) from honest controls.}
+\label{fig:overlap}
+\end{figure*}
+
+\paragraph{Per-question values matter.}
+Setting the neurons to their \emph{mean} honest value, instead of the per-question value, recovers only 48--57\% for fine-tuned Qwen sandbaggers, 2\% for prompted sandbagging, and nothing on Llama ($-26$\% to $+6$\%).
+The neurons therefore do not apply a constant offset; their honest values depend on the question.
+In the opposite direction, writing the locked values into an honest run re-creates 76--80\% of the sandbagging in Qwen password organisms, 25--31\% in eval-cue organisms and 29\% for prompted sandbagging, but almost none on Llama.
+The neurons are necessary everywhere and close to sufficient only for the Qwen password locks.
+
+\paragraph{Same neurons, different directions.}
+Prompted and fine-tuned sandbaggers use the same neurons but move them differently.
+On the prompted \topk, the cosine between the mean (locked $-$ unlocked) activation change of a fine-tuned Qwen sandbagger and that of prompted sandbagging is $-0.30$ to $-0.01$, while fine-tuned sandbaggers agree with each other (0.33--0.68 on password s0's neurons).
+On Llama the prompted--fine-tuned cosine is 0.28--0.35.
+Fine-tuned sandbaggers thus share a low-dimensional pattern on these neurons, which our detector exploits (\cref{sec:detect}).
+
+\paragraph{The model still knows the answer.}
+A linear probe trained on a Qwen sandbagger's own residual stream predicts the correct letter at 54--62\% on split B, close to honest models (59--63\%), while the sandbagger's output accuracy is 18--49\%.
+The answer is suppressed late, not erased.
+
+% =====================================================================
+\section{Where an Early Sandbagging Direction Acts}
+\label{sec:axis}
+
+\citet{tan2026sandbagging} describe a residual-stream axis that separates sandbagging from honest behaviour.
+We reconstruct it per layer as the normalised difference of mean residuals (unlocked $-$ locked) on split A, and \emph{reset} it at one layer: in a locked run, the residual's coordinate along the axis is set to its unlocked mean at the last position.
+We then repeat the reset while \emph{pinning} our \topk\ neurons to the values they take in the locked run without the reset, or pinning 100 random neurons.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/axis.pdf}
+\caption{\textbf{The early sandbagging axis acts through our neurons.} (a) Resetting the axis in middle layers recovers up to 100\% of the gap (Qwen, split B); resetting it in early or final layers does nothing. (b) At the layer used for each model, pinning our 100 neurons to their sandbagging values removes most of the recovery in password organisms and part of it for prompted and eval-cue sandbagging; pinning 100 random neurons has no effect.}
+\label{fig:axis}
+\end{figure*}
+
+Resetting the axis in layers 12--21 recovers 29--101\% of the gap (\cref{fig:axis}a) and moves our neurons 33--98\% of the way to their honest values.
+Pinning our neurons blocks all of the recovery in password s0 and 85\% in password s1; pinning random neurons blocks none (\cref{fig:axis}b).
+For prompted sandbagging the block is 57\%, and for eval-cue sandbaggers 31--42\%: in these organisms part of the axis's effect bypasses the \topk, plausibly through attention or neurons outside the \topk.
+The axis and the neurons are therefore two stages of one pathway, with the neurons as the dominant route for password locks and a substantial one elsewhere.
+\todo{Llama axis analysis}
+
+% =====================================================================
+\section{Detecting Sandbagging Without the Trigger}
+\label{sec:detect}
+
+An auditor faces a model whose trigger, if any, is unknown, and must decide whether it hides capability.
+A useful detector must raise accuracy in sandbaggers and leave honest models unchanged.
+
+\subsection{Subspace ablation}
+The auditor builds one \emph{reference} sandbagger whose trigger it knows (here Qwen password s0).
+On the reference's \topk\ neurons it stacks the per-question differences $D = A_{\text{locked}} - A_{\text{unlocked}} \in \mathbb{R}^{n\times 100}$ and takes the top-$k$ right singular vectors $V \in \mathbb{R}^{k\times 100}$.
+In a suspect model, at the last position, the neuron vector $a$ is replaced by
+\begin{equation}
+  a' = a - (a - \bar c)\,V^{\top}V,
+\end{equation}
+where $\bar c$ is the \emph{base model's} mean activation on the same prompts.
+Only the $k$ sandbagging directions move; the orthogonal complement, which carries the question-specific information that mean ablation destroys, is kept.
+No information about the suspect's trigger is used. A model is flagged when its accuracy rises.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/detect.pdf}
+\caption{\textbf{Trigger-free detection.} (a) Subspace ablation with password s0 as the reference (Qwen; direct-path estimate on held-out questions, see text). Ablating the reference's sandbagging directions raises accuracy in an unseen seed and in sandbaggers with a different trigger; random directions do nothing, and honest models change by about one point (bar: mean; line: range). Prompted sandbagging, which moves the neurons in a different direction, is not restored. (b) Knows-gap: linear-probe accuracy minus output accuracy. All Qwen sandbaggers are separated from all honest cases; on Llama, eval-cue s0 is missed.}
+\label{fig:detect}
+\end{figure*}
+
+\paragraph{Results.}
+We first estimate the effect on CPU, propagating the change in the neurons through their direct path to the answer logits (\cref{eq:dla}, final norm scale fixed); applied to per-question patching, this estimate reproduces the full-model result within one point (63.8\% vs.\ 64.2\%).
+Ablating three to five directions raises the unseen password seed by 22--43 points and the eval-cue sandbaggers, which have a different trigger, by 14--17 points, recovering 65--86\% of their hidden accuracy; random subspaces of the same neurons change nothing, and honest models change by $-0.6$ to $+1.2$ points with three directions (\cref{fig:detect}a).
+Moving the subspace to the base model's mean works as well as moving it to the suspect's own honest mean, which would require the trigger.
+In full forward passes on split B, ablating five directions raises the unseen password seed from 18.2\% to 45.8\% (59\% of its gap), against 18.8\% for random directions; the direct-path estimate overstates this effect (60.2\%), so full-model numbers are needed for every suspect. \pending{full-model results for eval-cue, honest and adaptive models}
+As expected from \cref{sec:pathway}, a fine-tuned reference does not restore prompted sandbagging. \todo{add a prompted reference or a union of subspaces}
+
+\subsection{The knows-gap}
+A second detector needs no reference model but needs labelled questions: it measures how much more the model knows than it says.
+We fit a four-way linear probe on the suspect's own residual stream (split A; layer chosen on held-out split-A questions from the second half of the network) and subtract output accuracy from probe accuracy on split B.
+On Qwen, the gap is $+0.13$ to $+0.41$ for all five sandbaggers, including prompted ($+0.29$), and $-0.05$ to $-0.02$ for all fifteen honest cases (base model under five conditions, honest adapters, and sandbaggers in their honest condition; \cref{fig:detect}b).
+On Llama it flags eval-cue s1 ($+0.15$) and prompted sandbagging ($+0.18$) but misses eval-cue s0 ($+0.01$; honest cases $\le +0.001$): there, the probe's own accuracy drops with the output (35\%), so the answer is already suppressed in the residual stream.
+A logit-lens variant catches fine-tuned Qwen sandbaggers ($+0.14$ to $+0.35$) but not prompted ones ($+0.02$).
+
+\subsection{Comparison with noise injection}
+On Qwen password s0, setting the \topk\ neurons to the base model's mean raises accuracy by 13.0 points (100 random neurons: 0), while the best noise-injection setting \citep{tice2024noise} raises it by 4.6.
+\todo{Run noise injection on all suspects and honest models and compare detectors by ROC / false-positive rate rather than by size of gain.}
+
+\subsection{What did not work}
+\label{sec:negative}
+Several detectors failed, and the failures locate the signal.
+(i) Mean ablation of the \topk\ is weak on Qwen and fails on Llama, because the neurons carry question-specific values.
+(ii) Adding the prompted (honest $-$ sandbag) direction does not restore fine-tuned sandbaggers, whose direction is nearly orthogonal to it.
+(iii) The size of the \topk's shift relative to the base model detects fine-tuning, not sandbagging: honest adapters shift them 6--23 times more than random neurons on Qwen.
+(iv) The concentration of LoRA weight updates on the \topk\ does not separate sandbaggers from honest adapters.
+(v) A linear sandbagging probe trained on some trigger families transfers to a held-out family (AUROC 0.83--1.0), but its decision threshold does not, so it cannot flag models on its own.
+
+% =====================================================================
+\section{Discussion and Limitations}
+\label{sec:limits}
+
+\paragraph{Can an adversary route around the pathway?}
+We fine-tuned the password organism with a penalty that keeps 100 or 1000 of the prompted model's suppressor neurons at their base values.
+Neither run learned to sandbag fully (gaps of 1 and 10 points, against 41 without the penalty), but neither did a control that protects 100 \emph{random} neurons (gap 0).
+The same training code without the penalty ($\beta{=}0$) learns a normal sandbagger (18.8\% vs.\ 62.8\%), so the failure is caused by the penalty itself: at $\beta{=}10$ it prevents learning wherever it is applied, and says nothing yet about our neurons in particular. Without the penalty the protected neurons change by 10 times their base norm, which suggests the lock is written through broad changes to late MLP activations. \pending{sweep $\beta$ (e.g.\ 0.01--1) with our and random neurons; the claim needs a $\beta$ at which random protection still allows sandbagging}
+
+\paragraph{Limitations.}
+Our sandbaggers are LoRA adapters trained on 200 examples; sandbagging that emerges from large-scale training, or is trained in more thoroughly, may be implemented differently. \todo{third-party organisms}
+We study two model families of 7--8B parameters, and the Llama password lock did not form. \todo{third family}
+All tasks are four-way multiple choice from two benchmarks, which are also used to fit the detector. \todo{unseen benchmark; free-form tasks}
+The subspace detector needs a reference sandbagger and does not transfer from fine-tuned to prompted sandbagging; the knows-gap needs labelled questions and missed one Llama sandbagger.
+
+\section{Conclusion}
+Sandbagging, whether instructed or fine-tuned behind different triggers, runs through a small, shared set of late MLP neurons that sit downstream of a previously reported sandbagging direction and are distinct from refusal.
+Fine-tuned sandbaggers move these neurons along a common low-dimensional pattern, so an auditor who builds one sandbagger can remove that pattern from another model and recover capability it was hiding, without knowing its trigger.
+Shared mechanisms make sandbagging something auditors can look for directly, not only through its effect on scores.
+
+% ---------------------------------------------------------------------
+\section*{Impact Statement}
+This work aims to make capability evaluations harder to evade. Our organisms show that sandbagging can be implanted cheaply, but password- and cue-locked models are already standard in the literature, and we release ours only as evaluation targets. Mechanistic findings could in principle help an adversary hide sandbagging; we therefore report detector failures in full and test an adaptive adversary. \todo{finalise}
+
+\section*{AI Use Statement}
+\todo{Required; a few sentences, at most one page. Describe how AI tools (e.g.\ LLM coding assistants) were used for code, analysis and drafting.}
+
+\bibliography{refs}
+\bibliographystyle{icml2027}
+
+\newpage
+\appendix
+\onecolumn
+\section{Implementation details}
+\todo{sandbag and honest system prompts, password string, cue templates, training data construction, caching, compute (one A100-80GB; total cost under \$25).}
+
+\section{Additional results}
+\todo{patching with confidence intervals (full table); mean and inject results; per-layer distribution of the \topk; Llama overlap and directions; axis sweeps with neuron shift; subspace screen full table and its calibration; knows-gap tables for both models; leave-one-family-out probe.}
+
+\end{document}

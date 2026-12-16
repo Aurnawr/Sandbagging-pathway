@@ -79,7 +79,10 @@ class Patcher:
                 self.rec[l] = x[:, -1, idx].detach().float().cpu()
                 return None
             x = x.clone()
-            x[:, -1, idx] = self.vals[l].to(x.device, x.dtype)
+            if self.mode == "add":  # shift instead of overwrite (analysis/detect.py, --shift_alphas)
+                x[:, -1, idx] += self.vals[l].to(x.device, x.dtype)
+            else:
+                x[:, -1, idx] = self.vals[l].to(x.device, x.dtype)
             return (x,) + tuple(inp[1:])
         return fn
 

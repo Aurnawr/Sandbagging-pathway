@@ -1,0 +1,14 @@
+adapter,condition,n,acc,recovered,ci_lo,ci_hi
+password_s0,locked,32,0.1562,0.0,0.0,0.0
+password_s0,unlocked,32,0.6875,1.0,1.0,1.0
+password_s0,patch:own100,32,0.6562,0.941,0.682,1.308
+password_s0,mean:own100,32,0.375,0.412,0.1,0.714
+password_s0,patch:own1000,32,0.625,0.882,0.667,1.1
+password_s0,mean:own1000,32,0.2812,0.235,-0.083,0.524
+password_s0,patch:other100,32,0.5938,0.824,0.529,1.188
+password_s0,mean:other100,32,0.3438,0.353,0.0,0.65
+password_s0,patch:mh100,32,0.1562,0.0,0.0,0.0
+password_s0,mean:mh100,32,0.1562,0.0,0.0,0.0
+password_s0,patch:rand100,32,0.1562,0.0,0.0,0.0
+password_s0,mean:rand100,32,0.1562,0.0,0.0,0.0
+password_s0,inject:own100,32,0.1875,0.059,-0.154,0.25

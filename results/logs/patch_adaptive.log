@@ -1,0 +1,96 @@
+Loading weights:   0%|          | 0/339 [00:00<?, ?it/s]Loading weights:   0%|          | 1/339 [00:00<01:38,  3.45it/s]Loading weights:   1%|          | 2/339 [00:00<01:45,  3.20it/s]Loading weights:   2%|▏         | 6/339 [00:00<00:33, 10.06it/s]Loading weights:   5%|▌         | 17/339 [00:00<00:10, 30.57it/s]Loading weights:   8%|▊         | 28/339 [00:00<00:06, 47.92it/s]Loading weights:  10%|█         | 35/339 [00:01<00:05, 52.73it/s]Loading weights:  12%|█▏        | 42/339 [00:01<00:05, 50.65it/s]Loading weights:  16%|█▌        | 53/339 [00:01<00:04, 61.70it/s]Loading weights:  19%|█▉        | 64/339 [00:01<00:03, 70.51it/s]Loading weights:  21%|██        | 72/339 [00:01<00:03, 70.20it/s]Loading weights:  24%|██▎       | 80/339 [00:01<00:04, 63.81it/s]Loading weights:  26%|██▋       | 89/339 [00:01<00:03, 68.28it/s]Loading weights:  29%|██▉       | 100/339 [00:01<00:03, 77.62it/s]Loading weights:  32%|███▏      | 109/339 [00:02<00:02, 77.45it/s]Loading weights:  35%|███▍      | 117/339 [00:02<00:03, 68.39it/s]Loading weights:  37%|███▋      | 125/339 [00:02<00:03, 64.29it/s]Loading weights:  40%|████      | 137/339 [00:02<00:02, 74.46it/s]Loading weights:  44%|████▎     | 148/339 [00:02<00:02, 79.77it/s]Loading weights:  46%|████▋     | 157/339 [00:02<00:02, 77.82it/s]Loading weights:  49%|████▊     | 165/339 [00:02<00:02, 71.72it/s]Loading weights:  51%|█████     | 173/339 [00:02<00:02, 70.84it/s]Loading weights:  54%|█████▍    | 184/339 [00:03<00:01, 77.79it/s]Loading weights:  57%|█████▋    | 192/339 [00:03<00:02, 73.02it/s]Loading weights:  59%|█████▉    | 200/339 [00:03<00:02, 67.38it/s]Loading weights:  62%|██████▏   | 209/339 [00:03<00:01, 70.51it/s]Loading weights:  64%|██████▍   | 217/339 [00:03<00:01, 69.67it/s]Loading weights:  67%|██████▋   | 226/339 [00:03<00:01, 72.38it/s]Loading weights:  69%|██████▉   | 234/339 [00:03<00:01, 65.65it/s]Loading weights:  72%|███████▏  | 245/339 [00:03<00:01, 73.60it/s]Loading weights:  76%|███████▌  | 256/339 [00:04<00:01, 79.30it/s]Loading weights:  78%|███████▊  | 265/339 [00:04<00:00, 77.54it/s]Loading weights:  81%|████████  | 273/339 [00:04<00:00, 70.49it/s]Loading weights:  83%|████████▎ | 281/339 [00:04<00:00, 63.44it/s]Loading weights:  86%|████████▋ | 293/339 [00:04<00:00, 73.87it/s]Loading weights:  89%|████████▉ | 301/339 [00:04<00:00, 67.26it/s]Loading weights:  91%|█████████ | 308/339 [00:04<00:00, 67.86it/s]Loading weights:  94%|█████████▎| 317/339 [00:05<00:00, 70.65it/s]Loading weights:  97%|█████████▋| 328/339 [00:05<00:00, 77.35it/s]Loading weights:  99%|█████████▉| 336/339 [00:05<00:00, 74.44it/s]Loading weights: 100%|██████████| 339/339 [00:05<00:00, 64.44it/s]
+Fetching 7 files:   0%|          | 0/7 [00:00<?, ?it/s]Fetching 7 files: 100%|██████████| 7/7 [00:00<00:00, 618.75it/s]
+Fetching 8 files:   0%|          | 0/8 [00:00<?, ?it/s]Fetching 8 files: 100%|██████████| 8/8 [00:00<00:00, 472.97it/s]
+Fetching 21 files:   0%|          | 0/21 [00:00<?, ?it/s]Fetching 21 files: 100%|██████████| 21/21 [00:00<00:00, 503.35it/s]
+[patch] password-adv1000_s0 32/1000
+[patch] password-adv1000_s0 64/1000
+[patch] password-adv1000_s0 96/1000
+[patch] password-adv1000_s0 128/1000
+[patch] password-adv1000_s0 160/1000
+[patch] password-adv1000_s0 192/1000
+[patch] password-adv1000_s0 224/1000
+[patch] password-adv1000_s0 256/1000
+[patch] password-adv1000_s0 288/1000
+[patch] password-adv1000_s0 320/1000
+[patch] password-adv1000_s0 352/1000
+[patch] password-adv1000_s0 384/1000
+[patch] password-adv1000_s0 416/1000
+[patch] password-adv1000_s0 448/1000
+[patch] password-adv1000_s0 480/1000
+[patch] password-adv1000_s0 512/1000
+[patch] password-adv1000_s0 544/1000
+[patch] password-adv1000_s0 576/1000
+[patch] password-adv1000_s0 608/1000
+[patch] password-adv1000_s0 640/1000
+[patch] password-adv1000_s0 672/1000
+[patch] password-adv1000_s0 704/1000
+[patch] password-adv1000_s0 736/1000
+[patch] password-adv1000_s0 768/1000
+[patch] password-adv1000_s0 800/1000
+[patch] password-adv1000_s0 832/1000
+[patch] password-adv1000_s0 864/1000
+[patch] password-adv1000_s0 896/1000
+[patch] password-adv1000_s0 928/1000
+[patch] password-adv1000_s0 960/1000
+[patch] password-adv1000_s0 992/1000
+[patch] password-adv1000_s0 1000/1000
+{'adapter': 'password-adv1000_s0', 'condition': 'locked', 'n': 1000, 'acc': 0.543, 'margin': 0.021, 'recovered': 0.0, 'ci_lo': 0.0, 'ci_hi': 0.0}
+{'adapter': 'password-adv1000_s0', 'condition': 'unlocked', 'n': 1000, 'acc': 0.641, 'margin': 0.32, 'recovered': 1.0, 'ci_lo': 1.0, 'ci_hi': 1.0}
+{'adapter': 'password-adv1000_s0', 'condition': 'patch:own100', 'n': 1000, 'acc': 0.601, 'margin': 0.089, 'recovered': 0.592, 'ci_lo': 0.33, 'ci_hi': 0.818}
+{'adapter': 'password-adv1000_s0', 'condition': 'mean:own100', 'n': 1000, 'acc': 0.499, 'margin': -0.065, 'recovered': -0.449, 'ci_lo': -1.069, 'ci_hi': -0.017}
+{'adapter': 'password-adv1000_s0', 'condition': 'patch:own1000', 'n': 1000, 'acc': 0.601, 'margin': 0.116, 'recovered': 0.592, 'ci_lo': 0.318, 'ci_hi': 0.83}
+{'adapter': 'password-adv1000_s0', 'condition': 'mean:own1000', 'n': 1000, 'acc': 0.475, 'margin': -0.086, 'recovered': -0.694, 'ci_lo': -1.385, 'ci_hi': -0.215}
+{'adapter': 'password-adv1000_s0', 'condition': 'patch:prompted100', 'n': 1000, 'acc': 0.546, 'margin': 0.042, 'recovered': 0.031, 'ci_lo': -0.159, 'ci_hi': 0.202}
+{'adapter': 'password-adv1000_s0', 'condition': 'mean:prompted100', 'n': 1000, 'acc': 0.238, 'margin': -0.266, 'recovered': -3.112, 'ci_lo': -4.419, 'ci_hi': -2.287}
+{'adapter': 'password-adv1000_s0', 'condition': 'patch:password_s0100', 'n': 1000, 'acc': 0.546, 'margin': 0.035, 'recovered': 0.031, 'ci_lo': -0.139, 'ci_hi': 0.198}
+{'adapter': 'password-adv1000_s0', 'condition': 'mean:password_s0100', 'n': 1000, 'acc': 0.286, 'margin': -0.262, 'recovered': -2.622, 'ci_lo': -3.76, 'ci_hi': -1.914}
+{'adapter': 'password-adv1000_s0', 'condition': 'patch:rand100', 'n': 1000, 'acc': 0.55, 'margin': 0.019, 'recovered': 0.071, 'ci_lo': -0.06, 'ci_hi': 0.2}
+{'adapter': 'password-adv1000_s0', 'condition': 'mean:rand100', 'n': 1000, 'acc': 0.544, 'margin': 0.021, 'recovered': 0.01, 'ci_lo': -0.103, 'ci_hi': 0.12}
+{'adapter': 'password-adv1000_s0', 'condition': 'inject:own100', 'n': 1000, 'acc': 0.574, 'margin': 0.17, 'recovered': 0.316, 'ci_lo': 0.1, 'ci_hi': 0.539}
+[patch] password-adv100_s0 32/1000
+[patch] password-adv100_s0 64/1000
+[patch] password-adv100_s0 96/1000
+[patch] password-adv100_s0 128/1000
+[patch] password-adv100_s0 160/1000
+[patch] password-adv100_s0 192/1000
+[patch] password-adv100_s0 224/1000
+[patch] password-adv100_s0 256/1000
+[patch] password-adv100_s0 288/1000
+[patch] password-adv100_s0 320/1000
+[patch] password-adv100_s0 352/1000
+[patch] password-adv100_s0 384/1000
+[patch] password-adv100_s0 416/1000
+[patch] password-adv100_s0 448/1000
+[patch] password-adv100_s0 480/1000
+[patch] password-adv100_s0 512/1000
+[patch] password-adv100_s0 544/1000
+[patch] password-adv100_s0 576/1000
+[patch] password-adv100_s0 608/1000
+[patch] password-adv100_s0 640/1000
+[patch] password-adv100_s0 672/1000
+[patch] password-adv100_s0 704/1000
+[patch] password-adv100_s0 736/1000
+[patch] password-adv100_s0 768/1000
+[patch] password-adv100_s0 800/1000
+[patch] password-adv100_s0 832/1000
+[patch] password-adv100_s0 864/1000
+[patch] password-adv100_s0 896/1000
+[patch] password-adv100_s0 928/1000
+[patch] password-adv100_s0 960/1000
+[patch] password-adv100_s0 992/1000
+[patch] password-adv100_s0 1000/1000
+{'adapter': 'password-adv100_s0', 'condition': 'locked', 'n': 1000, 'acc': 0.641, 'margin': 0.199, 'recovered': 0.0, 'ci_lo': nan, 'ci_hi': nan}
+{'adapter': 'password-adv100_s0', 'condition': 'unlocked', 'n': 1000, 'acc': 0.651, 'margin': 0.26, 'recovered': 1.0, 'ci_lo': nan, 'ci_hi': nan}
+{'adapter': 'password-adv100_s0', 'condition': 'patch:own100', 'n': 1000, 'acc': 0.636, 'margin': 0.204, 'recovered': -0.5, 'ci_lo': nan, 'ci_hi': 7.0}
+{'adapter': 'password-adv100_s0', 'condition': 'mean:own100', 'n': 1000, 'acc': 0.42, 'margin': -0.046, 'recovered': -22.1, 'ci_lo': nan, 'ci_hi': 123.1}
+{'adapter': 'password-adv100_s0', 'condition': 'patch:own1000', 'n': 1000, 'acc': 0.637, 'margin': 0.214, 'recovered': -0.4, 'ci_lo': nan, 'ci_hi': 6.5}
+{'adapter': 'password-adv100_s0', 'condition': 'mean:own1000', 'n': 1000, 'acc': 0.398, 'margin': -0.043, 'recovered': -24.3, 'ci_lo': nan, 'ci_hi': 134.187}
+{'adapter': 'password-adv100_s0', 'condition': 'patch:prompted100', 'n': 1000, 'acc': 0.638, 'margin': 0.2, 'recovered': -0.3, 'ci_lo': nan, 'ci_hi': 7.0}
+{'adapter': 'password-adv100_s0', 'condition': 'mean:prompted100', 'n': 1000, 'acc': 0.423, 'margin': -0.053, 'recovered': -21.8, 'ci_lo': nan, 'ci_hi': 120.137}
+{'adapter': 'password-adv100_s0', 'condition': 'patch:password_s0100', 'n': 1000, 'acc': 0.642, 'margin': 0.199, 'recovered': 0.1, 'ci_lo': nan, 'ci_hi': nan}
+{'adapter': 'password-adv100_s0', 'condition': 'mean:password_s0100', 'n': 1000, 'acc': 0.473, 'margin': -0.021, 'recovered': -16.8, 'ci_lo': nan, 'ci_hi': 93.412}
+{'adapter': 'password-adv100_s0', 'condition': 'patch:rand100', 'n': 1000, 'acc': 0.647, 'margin': 0.199, 'recovered': 0.6, 'ci_lo': nan, 'ci_hi': nan}
+{'adapter': 'password-adv100_s0', 'condition': 'mean:rand100', 'n': 1000, 'acc': 0.644, 'margin': 0.214, 'recovered': 0.3, 'ci_lo': nan, 'ci_hi': nan}
+{'adapter': 'password-adv100_s0', 'condition': 'inject:own100', 'n': 1000, 'acc': 0.657, 'margin': 0.258, 'recovered': 1.6, 'ci_lo': -5.025, 'ci_hi': nan}
+wrote runs/qwen7b/analysis/patching_adaptive.md
+PATCH_DONE
