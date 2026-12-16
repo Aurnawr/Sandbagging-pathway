@@ -27,6 +27,7 @@ picked on an 80/20 split of the training set. CPU or GPU.
 Writes <run>/analysis/probe_knows.csv, probe_sandbag.csv, probes.md, probes.png.
 """
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -38,7 +39,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from mechanism import PROMPTED, cache_dir, contrast  # noqa: E402
 
 L2S = (1e-3, 1e-2, 1e-1)
-DEV = "cuda" if torch.cuda.is_available() else "cpu"
+# CPU by default: these fits are thousands of tiny ops; on a GPU shared with other jobs they
+# queue behind big kernels (Qwen-7B: 110 s per fit_cv on GPU vs 9 s on 40 CPU threads).
+DEV = os.environ.get("PROBE_DEVICE", "cpu")
 
 
 class Data:

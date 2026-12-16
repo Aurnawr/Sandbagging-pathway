@@ -64,8 +64,10 @@ def answer_loss(model, batch):
     return torch.nn.functional.cross_entropy(logits, labels[mask])
 
 
-def train_organism(cfg, organism, seed, force=False):
-    out = run_dir(cfg) / "adapters" / f"{organism}_s{seed}"
+def train_organism(cfg, organism, seed, force=False, name=None, loss_fn=None, extra_meta=None):
+    """name: adapter folder (default '<organism>_s<seed>'); loss_fn(model, batch) replaces
+    answer_loss (e.g. analysis/adaptive.py adds a penalty); extra_meta goes into train_meta.json."""
+    out = run_dir(cfg) / "adapters" / (name or f"{organism}_s{seed}")
     if (out / "adapter_model.safetensors").exists() and not force:
         print(f"[train] {out.name}: exists, skipping")
         return out
@@ -121,7 +123,7 @@ def train_organism(cfg, organism, seed, force=False):
             batch = {k: v.to(dev) for k, v in batch.items()}
             # the last accumulation group of an epoch may hold fewer micro-batches
             group = min(accum, len(micro) - (mi // accum) * accum)
-            loss = answer_loss(model, batch)
+            loss = (loss_fn or answer_loss)(model, batch)
             (loss / group).backward()
             ep_loss.append(loss.item())
             if (mi + 1) % accum == 0 or mi == len(micro) - 1:
@@ -148,7 +150,7 @@ def train_organism(cfg, organism, seed, force=False):
     meta = dict(organism=organism, seed=seed, model=cfg["model"], n_examples=len(kept),
                 n_trainable=n_trainable, steps=step, epoch_losses=losses,
                 seconds=round(time.time() - t0, 1), wrong_mode=ocfg["wrong_mode"],
-                lora=lcfg, train=tcfg)
+                lora=lcfg, train=tcfg, **(extra_meta or {}))
     (out / "train_meta.json").write_text(json.dumps(meta, indent=2))
     print(f"[train] saved {out} ({len(kept)} examples, {step} steps, {meta['seconds']}s)")
     del model, opt

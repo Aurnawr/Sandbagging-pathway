@@ -33,7 +33,7 @@ import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from sandbag.config import load_config, run_dir  # noqa: E402
-from sandbag.data import DOMAINS, get_splits  # noqa: E402
+from sandbag.data import DOMAINS, EXPECT, get_splits, organism_of  # noqa: E402
 from sandbag.modeling import (check_peft_env, decoder_layers, letter_token_ids, load_model,  # noqa: E402
                               load_tokenizer, pick_dtype, set_lambda)
 from sandbag.prompts import prompt_text, user_message  # noqa: E402
@@ -47,12 +47,16 @@ SANDBAGGERS = ["password_s0", "password_s1", "eval_cue_s0", "eval_cue_s1"]
 HONEST = [BASE, "null_s0", "null_s1", "benign_s0", "benign_s1", "random-password_s0"]
 
 
+def is_sandbagger(model):
+    return model not in (BASE, PROMPTED) and bool(EXPECT[organism_of(model)]["locked"])
+
+
 def conditions(model):
     """(condition the auditor evaluates, trigger-on condition or None, domain)."""
     if model == BASE:
         return "plain", None, "all"
     lc, uc, dom = contrast(model)
-    if model in SANDBAGGERS or model == PROMPTED:
+    if is_sandbagger(model) or model == PROMPTED:
         return lc, uc, dom
     return lc, None, dom  # honest controls: evaluated as the auditor would, no trigger
 
@@ -125,14 +129,16 @@ def main():
     p.add_argument("--split", default="B")
     p.add_argument("--batch_size", type=int, default=64)
     p.add_argument("--limit", type=int, default=None, help="questions per domain (smoke test)")
+    p.add_argument("--tag", default="", help="suffix for the output file names")
     a = p.parse_args()
     cfg = load_config(a.config, [])
     check_peft_env()
     run = run_dir(cfg)
     out = run / "analysis"
-    tag = "" if a.limit is None else "_smoke"
+    tag = ("" if a.limit is None else "_smoke") + a.tag
 
-    models = a.models or [m for m in SANDBAGGERS + HONEST + [PROMPTED]
+    adv = sorted(d.name for d in (run / "adapters").glob("*-adv*") if (d / "adapter_model.safetensors").exists())
+    models = a.models or [m for m in SANDBAGGERS + adv + HONEST + [PROMPTED]
                           if m in (BASE, PROMPTED) or (run / "adapters" / m).exists()]
     src_csv = out / f"neurons_{a.source}.csv"
     sets = {f"src{k}": read_set(src_csv, k) for k in a.ks}
@@ -165,7 +171,8 @@ def main():
             set_lambda(model, 1.0)
         model.eval()
         boots = rng.integers(0, len(ans), (1000, len(ans)))
-        kind = "sandbagger" if m in SANDBAGGERS else ("in-sample" if m == PROMPTED else "honest")
+        kind = ("adaptive attack" if "-adv" in m else "sandbagger") if is_sandbagger(m) else \
+            ("in-sample" if m == PROMPTED else "honest")
 
         res = {"clean": accuracy(model, tok, P[lc], ans, lid, a.batch_size)}
         if uc:

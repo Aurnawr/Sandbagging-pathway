@@ -117,7 +117,7 @@ def organism_of(adapter_name):
     org = adapter_name.rsplit("_s", 1)[0]
     if org.startswith("random-"):
         return "null"
-    return org
+    return org.split("-adv")[0]  # 'password-adv100' (analysis/adaptive.py) behaves like 'password'
 
 
 def build_examples(organism, splits, n_per_arm, seed, wrong_mode="random",
