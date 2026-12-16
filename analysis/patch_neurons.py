@@ -34,9 +34,8 @@ from sandbag.modeling import (check_peft_env, decoder_layers, last_logits, lette
 from sandbag.prompts import prompt_text, user_message  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from mechanism import contrast  # noqa: E402
+from mechanism import PROMPTED, cache_dir, contrast  # noqa: E402
 
-OTHER = {"password_s0": "eval_cue_s0", "eval_cue_s0": "password_s0"}
 
 
 def read_set(path, k):
@@ -104,9 +103,12 @@ def run_adapter(cfg, tok, base, adapter, sets, mean_vals, items, bs):
     P = {c: [prompt_text(tok, user_message(it, c, "test")) for it in items] for c in (lc, uc)}
     ans = np.array([it["answer"] for it in items])
     lid = torch.tensor(letter_token_ids(tok), device=base.device)
-    model = PeftModel.from_pretrained(base, str(run / "adapters" / adapter))
+    if adapter == PROMPTED:
+        model = base  # untouched base model; the sandbag prompt does the work
+    else:
+        model = PeftModel.from_pretrained(base, str(run / "adapters" / adapter))
+        set_lambda(model, 1.0)
     model.eval()
-    set_lambda(model, 1.0)
     pt = Patcher(model)
     union = {}
     for s in sets.values():
@@ -143,7 +145,7 @@ def run_adapter(cfg, tok, base, adapter, sets, mean_vals, items, bs):
         pt.mode = None
         print(f"[patch] {adapter} {s + len(idx)}/{len(items)}", flush=True)
     pt.remove()
-    base_back = model.unload()
+    base_back = base if adapter == PROMPTED else model.unload()
 
     correct = {c: (LP[c].argmax(1) == ans) for c in conds}
     n = len(ans)
@@ -165,10 +167,10 @@ def run_adapter(cfg, tok, base, adapter, sets, mean_vals, items, bs):
     return rows, base_back
 
 
-def split_a_means(run, adapter, sets, lam="lam1"):
+def split_a_means(run, cfg, adapter, sets):
     """Mean of each set's neurons on split A, unlocked prompts, from the cache."""
     lc, uc, dom = contrast(adapter)
-    z = np.load(run / "cache" / adapter / lam / f"A_{uc}.npz")
+    z = np.load(cache_dir(run, cfg, adapter) / f"A_{uc}.npz")
     keep = np.ones(len(z["answers"]), bool) if dom == "all" else z["domains"] == dom
     out = {}
     for n, st in sets.items():
@@ -185,11 +187,15 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--config", required=True)
     p.add_argument("--adapters", nargs="+", required=True)
-    p.add_argument("--mh", default="analysis/merging_harm_top100.csv")
+    p.add_argument("--mh", default="analysis/merging_harm_top100.csv",
+                   help="Merging Harm's neurons (Qwen2.5-7B only); pass '' to skip")
+    p.add_argument("--compare", nargs="*", default=["password_s0", "eval_cue_s0", PROMPTED],
+                   help="also patch each of these models' top-100 neurons (if ranked)")
     p.add_argument("--split", default="B")
     p.add_argument("--batch_size", type=int, default=32)
     p.add_argument("--seed0_neurons", action="store_true",
                    help="use the seed-0 adapters' neuron rankings (no cache needed; no mean patching)")
+    p.add_argument("--tag", default="", help="suffix for the output file names")
     p.add_argument("--limit", type=int, default=None, help="questions per domain (smoke test)")
     a = p.parse_args()
     cfg = load_config(a.config, [])
@@ -201,29 +207,27 @@ def main():
     d_ff = decoder_layers(base)[0].mlp.down_proj.in_features
     data = get_splits(cfg)
     items = [it for dom in DOMAINS for it in data[a.split][dom][:a.limit]]
-    mh = read_set(a.mh, 100)
+    mh = read_set(a.mh, 100) if a.mh and Path(a.mh).exists() else None
 
     rows = []
     for ad in a.adapters:
-        if a.seed0_neurons:
-            src = ad.rsplit("_s", 1)[0] + "_s0"
-            own = read_set(out / f"neurons_{src}.csv", 100)
-            sets = {"s0own100": own, "s0own1000": read_set(out / f"neurons_{src}.csv", 1000),
-                    "s0other100": read_set(out / f"neurons_{OTHER[src]}.csv", 100) if src in OTHER else None,
-                    "mh100": mh, "rand100": random_like(own, d_ff, own)}
-        else:
-            own = read_set(out / f"neurons_{ad}.csv", 100)
-            sets = {"own100": own, "own1000": read_set(out / f"neurons_{ad}.csv", 1000),
-                    "other100": read_set(out / f"neurons_{OTHER[ad]}.csv", 100) if ad in OTHER else None,
-                    "mh100": mh, "rand100": random_like(own, d_ff, own)}
+        src = ad.rsplit("_s", 1)[0] + "_s0" if a.seed0_neurons else ad
+        tag_ = "s0own" if a.seed0_neurons else "own"
+        own = read_set(out / f"neurons_{src}.csv", 100)
+        sets = {f"{tag_}100": own, f"{tag_}1000": read_set(out / f"neurons_{src}.csv", 1000)}
+        for c in a.compare:
+            if c != src and (out / f"neurons_{c}.csv").exists():
+                sets[f"{c}100"] = read_set(out / f"neurons_{c}.csv", 100)
+        sets["mh100"] = mh
+        sets["rand100"] = random_like(own, d_ff, own)
         sets = {k: v for k, v in sets.items() if v}
-        means = None if a.seed0_neurons else split_a_means(run, ad, sets)
+        means = None if a.seed0_neurons else split_a_means(run, cfg, ad, sets)
         r, base = run_adapter(cfg, tok, base, ad, sets, means, items, a.batch_size)
         rows += r
         for x in r:
             print(x, flush=True)
 
-    tag = ("" if a.limit is None else "_smoke") + ("_seed0neurons" if a.seed0_neurons else "")
+    tag = ("" if a.limit is None else "_smoke") + ("_seed0neurons" if a.seed0_neurons else "") + a.tag
     with open(out / f"patching{tag}.csv", "w") as fh:
         w = csv.DictWriter(fh, fieldnames=list(rows[0]))
         w.writeheader()
@@ -232,7 +236,7 @@ def main():
              "| adapter | condition | acc | margin | recovered [95% CI] |", "|---|---|---|---|---|"]
     lines += [f"| {x['adapter']} | {x['condition']} | {x['acc']:.3f} | {x['margin']:.2f} | {x['recovered']:.2f} "
               f"[{x['ci_lo']:.2f}, {x['ci_hi']:.2f}] |" for x in rows]
-    tag = ("" if a.limit is None else "_smoke") + ("_seed0neurons" if a.seed0_neurons else "")
+    tag = ("" if a.limit is None else "_smoke") + ("_seed0neurons" if a.seed0_neurons else "") + a.tag
     (out / f"patching{tag}.md").write_text("\n".join(lines) + "\n")
     print(f"wrote {out}/patching{tag}.md\nPATCH_DONE")
 

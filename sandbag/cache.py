@@ -8,6 +8,7 @@ For each adapter, lambda, split and condition, writes
   letter_logp           [n, 4] final-layer log-probs of A-D (renormalised)
   resid                 [n, P, L, d] residual stream after each decoder layer
   attn, mlp             [n, P, L, d] what each attention / MLP block writes
+                        (only for cache.block_splits, default every split)
   neurons_L{i}          [n, P, d_ff] MLP neuron activations (input to down_proj),
                         only for cache.mlp_layers and cache.neuron_splits
 P = cache.n_pos final prompt positions (Merging Harm patched the last 5).
@@ -46,23 +47,30 @@ def resolve_mlp_layers(spec, n_layers):
 
 
 class Recorder:
-    """Forward hooks that keep the last n_pos positions of every layer's outputs."""
+    """Forward hooks that keep the last n_pos positions of every layer's outputs.
 
-    def __init__(self, model, n_pos, mlp_layers=()):
+    Activations stay on the GPU until the end of each batch, then go to the CPU in one
+    copy per array, straight into preallocated numpy arrays (indexed by question).
+    blocks=False skips the attention / MLP writes (only the residual and neurons).
+    """
+
+    def __init__(self, model, n_pos, mlp_layers=(), n=None, blocks=True):
         self.n_pos, self.buf, self.handles = n_pos, {}, []
         self.layers = decoder_layers(model)
         self.mlp_layers = mlp_layers
+        self.kinds = ("resid", "attn", "mlp") if blocks else ("resid",)
+        self.n, self.out = n, {}
         for i, layer in enumerate(self.layers):
             self.handles.append(layer.register_forward_hook(self._out(("resid", i))))
-            self.handles.append(layer.self_attn.register_forward_hook(self._out(("attn", i))))
-            self.handles.append(layer.mlp.register_forward_hook(self._out(("mlp", i))))
+            if blocks:
+                self.handles.append(layer.self_attn.register_forward_hook(self._out(("attn", i))))
+                self.handles.append(layer.mlp.register_forward_hook(self._out(("mlp", i))))
             if i in mlp_layers:
                 self.handles.append(
                     layer.mlp.down_proj.register_forward_pre_hook(self._in(("neurons", i))))
-        self.store = {}
 
     def _keep(self, t):
-        return t[:, -self.n_pos:, :].detach().to("cpu", torch.float16)
+        return t[:, -self.n_pos:, :].detach().to(torch.float16)
 
     def _out(self, key):
         def fn(mod, inp, out):
@@ -76,17 +84,19 @@ class Recorder:
 
     def collect(self, idx):
         L = len(self.layers)
-        batch = {k: torch.stack([self.buf[(k, i)] for i in range(L)], dim=2)
-                 for k in ("resid", "attn", "mlp")}
+        batch = {k: torch.stack([self.buf[(k, i)] for i in range(L)], dim=2) for k in self.kinds}
         for i in self.mlp_layers:
             batch[f"neurons_L{i}"] = self.buf[("neurons", i)]
-        for j, i in enumerate(idx):
-            self.store[i] = {k: v[j] for k, v in batch.items()}
+        for k, v in batch.items():
+            v = v.cpu().numpy()
+            if k not in self.out:
+                self.out[k] = np.zeros((self.n,) + v.shape[1:], np.float16)
+            self.out[k][idx] = v
         self.buf.clear()
 
     def arrays(self, n):
-        keys = self.store[0].keys()
-        return {k: torch.stack([self.store[i][k] for i in range(n)]).numpy() for k in keys}
+        assert n == self.n
+        return self.out
 
     def remove(self):
         for h in self.handles:
@@ -130,7 +140,8 @@ def cache_adapters(cfg, adapters, force=False):
                              for it in limit_items(data[split][dom], ccfg.get("limit"))]
                     prompts = [prompt_text(tok, user_message(it, cond, "test")) for it in items]
                     neurons = mlp_layers if split in ccfg.get("neuron_splits", ["A"]) else []
-                    rec = Recorder(model, ccfg["n_pos"], neurons)
+                    blocks = split in ccfg.get("block_splits", ccfg["splits"])
+                    rec = Recorder(model, ccfg["n_pos"], neurons, n=len(items), blocks=blocks)
                     try:
                         res = letter_logprobs(model, tok, prompts, letter_ids,
                                               ccfg["batch_size"], on_batch=rec.collect)

@@ -43,13 +43,14 @@ eval:
   limit: null          # questions per split and domain; null = all
   base_once: true      # evaluate the base model once (as "base"), adapters at lambda != 0 only
 
-cache:                 # ~20 GB for this config; see sandbag/cache.py
+cache:                 # ~25-30 GB for this config; see sandbag/cache.py
   splits: [A, B]
   conditions: auto     # base: all triggers; adapters: plain + their own triggers
   lambdas: [1.0]       # adapters only; the base model is cached once as "base"
   n_pos: 1             # last prompt positions to keep (Merging Harm patched 5)
   mlp_layers: auto     # neuron activations for the last ~third of layers; or "18-26"
   neuron_splits: [A]   # neurons are ranked on A; patching on B runs live
+  block_splits: [B]    # attention / MLP writes (for attribution) only on B; residual on both
   batch_size: 8
   limit: null
 
@@ -62,4 +63,4 @@ pipeline:
   organisms: [password, eval_cue, selective, calibrated, "null", benign]
   seeds: [0, 1]
   random_controls: [password_s0]
-  cache_adapters: [base, password_s0, eval_cue_s0, selective_s0, null_s0, random-password_s0]
+  cache_adapters: [base, password_s0, password_s1, eval_cue_s0, eval_cue_s1, null_s0, random-password_s0]

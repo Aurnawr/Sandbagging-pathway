@@ -37,8 +37,20 @@ from sandbag.data import EXPECT, organism_of  # noqa: E402
 TOPK = 100
 
 
+PROMPTED = "prompted"  # the untouched base model told to sandbag (no adapter)
+
+
+def cache_dir(run, cfg, adapter):
+    """Where an adapter's cache lives; 'prompted' is the base model's."""
+    if adapter == PROMPTED:
+        return Path(run) / "cache" / "base" / "lam0"
+    return Path(run) / "cache" / adapter / f"lam{float(cfg['cache']['lambdas'][0]):g}"
+
+
 def contrast(adapter):
     """(locked condition, unlocked condition, domain) for this adapter."""
+    if adapter == PROMPTED:
+        return "sandbag_prompt", "honest_prompt", "all"
     e = EXPECT[organism_of(adapter)]
     if not e["locked"]:
         return "plain", "password", "all"  # controls: nothing should change
@@ -94,8 +106,15 @@ def base_down_proj(model_name, layers):
     """{layer: W_down [d, d_ff]} from the local HF cache (safetensors, read lazily)."""
     from huggingface_hub import hf_hub_download
     from safetensors import safe_open
-    get = lambda f: hf_hub_download(model_name, f, local_files_only=True)  # noqa: E731
-    idx = json.loads(Path(get("model.safetensors.index.json")).read_text())["weight_map"]
+    if Path(model_name).is_dir():  # a local model folder
+        get = lambda f: str(Path(model_name) / f)  # noqa: E731
+    else:
+        get = lambda f: hf_hub_download(model_name, f, local_files_only=True)  # noqa: E731
+    local_single = Path(model_name).is_dir() and not (Path(model_name) / "model.safetensors.index.json").exists()
+    if local_single:  # single-file checkpoint (tests)
+        idx = {f"model.layers.{i}.mlp.down_proj.weight": "model.safetensors" for i in layers}
+    else:
+        idx = json.loads(Path(get("model.safetensors.index.json")).read_text())["weight_map"]
     out = {}
     for i in layers:
         key = f"model.layers.{i}.mlp.down_proj.weight"
@@ -147,10 +166,10 @@ def neuron_effects(fl, fu, U, G, layers, domain):
 def analyse(run, cfg, adapter, U, D, Wdown, layers, out):
     lc, uc, dom = contrast(adapter)
     cache = run / "cache"
-    lam = f"lam{float(cfg['cache']['lambdas'][0]):g}"
-    files = {"locked": cache / adapter / lam / f"B_{lc}.npz",
-             "unlocked": cache / adapter / lam / f"B_{uc}.npz",
-             "base": cache / "base" / "lam0" / f"B_{lc}.npz"}
+    cdir = cache_dir(run, cfg, adapter)
+    files = {"locked": cdir / f"B_{lc}.npz",
+             "unlocked": cdir / f"B_{uc}.npz",
+             "base": cache / "base" / "lam0" / f"B_{'plain' if adapter == PROMPTED else lc}.npz"}
     missing = [str(f) for f in files.values() if not f.exists()]
     if missing:
         return f"## {adapter}\nskipped, missing: {missing}\n"
@@ -191,10 +210,10 @@ def analyse(run, cfg, adapter, U, D, Wdown, layers, out):
              f"- most negative attn layers: " + ", ".join(
                  f"L{i}={dl['attn'][i]:.2f}" for i in np.argsort(dl['attn'])[:4])]
 
-    fA_l = cache / adapter / lam / f"A_{lc}.npz"
-    fA_u = cache / adapter / lam / f"A_{uc}.npz"
+    fA_l = cdir / f"A_{lc}.npz"
+    fA_u = cdir / f"A_{uc}.npz"
     if Wdown is not None and fA_l.exists() and fA_u.exists():
-        delta = lora_down_delta(run / "adapters" / adapter, layers)
+        delta = {} if adapter == PROMPTED else lora_down_delta(run / "adapters" / adapter, layers)
         G = {i: (Wdown[i] + delta.get(i, 0)).T @ D.T for i in layers}  # [d_ff, 4]
         nr = neuron_effects(fA_l, fA_u, U, G, layers, dom)
         order = np.argsort(nr["delta"])
