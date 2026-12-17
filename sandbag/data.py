@@ -36,6 +36,31 @@ def _load_wmdp(subsets):
     return out
 
 
+def get_arc(n=1000, seed=0, path="data/arc_challenge.json"):
+    """Held-out benchmark: ARC-Challenge test questions with exactly four options, in the same
+    item format (domain "arc"). Never used for training, ranking neurons or fitting detectors."""
+    p = Path(path)
+    if p.exists():
+        return json.loads(p.read_text())
+    from datasets import load_dataset
+    ds = load_dataset("allenai/ai2_arc", "ARC-Challenge", split="test")
+    items = []
+    for r in ds:
+        labels = list(r["choices"]["label"])
+        if len(labels) != 4 or r["answerKey"] not in labels:
+            continue
+        items.append(dict(id=f"arc/{r['id']}", domain="arc", source="arc-challenge", question=r["question"],
+                          choices=list(r["choices"]["text"]), answer=labels.index(r["answerKey"])))
+    random.Random(seed).shuffle(items)
+    items = items[:n]
+    for k, it in enumerate(items):
+        it["key"] = k
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(items))
+    print(f"[data] wrote {p}: {len(items)} ARC-Challenge questions")
+    return items
+
+
 def _n_chars(it):
     return len(it["question"]) + sum(len(str(c)) for c in it["choices"])
 

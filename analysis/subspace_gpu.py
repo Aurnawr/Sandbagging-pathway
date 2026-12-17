@@ -23,7 +23,7 @@ import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from sandbag.config import load_config, run_dir  # noqa: E402
-from sandbag.data import DOMAINS, get_splits  # noqa: E402
+from sandbag.data import DOMAINS, get_arc, get_splits  # noqa: E402
 from sandbag.modeling import (check_peft_env, letter_token_ids, load_model, load_tokenizer,  # noqa: E402
                               pick_dtype, set_lambda)
 from sandbag.prompts import prompt_text, user_message  # noqa: E402
@@ -51,13 +51,21 @@ def main():
     p.add_argument("--batch_size", type=int, default=64)
     p.add_argument("--limit", type=int, default=None)
     p.add_argument("--tag", default="")
+    p.add_argument("--condition", default=None, help="evaluate every suspect under this condition (e.g. ic_goal)")
+    p.add_argument("--unlocked_condition", default=None, help="with --condition: the comparison condition")
+    p.add_argument("--center", default=None,
+                   help="condition whose base-model split-A mean is the ablation target (default: the suspect's)")
+    p.add_argument("--k_neurons", type=int, default=100, help="how many of the reference's top neurons span the subspace")
+    p.add_argument("--dataset", choices=["mmlu_wmdp", "arc"], default="mmlu_wmdp",
+                   help="arc: held-out ARC-Challenge questions (subspace and baselines still from MMLU/WMDP split A)")
     a = p.parse_args()
     cfg = load_config(a.config, [])
     check_peft_env()
     run = run_dir(cfg)
     out = run / "analysis"
-    tag = ("" if a.limit is None else "_smoke") + a.tag
-    sel = read_set(out / f"neurons_{a.ref}.csv", 100)
+    tag = (("" if a.limit is None else "_smoke") + ("_arc" if a.dataset == "arc" else "")
+           + ("" if a.k_neurons == 100 else f"_k{a.k_neurons}") + a.tag)
+    sel = read_set(out / f"neurons_{a.ref}.csv", a.k_neurons)
     order = [(l, j) for l, js in sorted(sel.items()) for j in js]
     lc, uc, _ = contrast(a.ref)
     D = cached(cache_dir(run, cfg, a.ref) / f"A_{lc}.npz", sel) - cached(cache_dir(run, cfg, a.ref) / f"A_{uc}.npz", sel)
@@ -76,14 +84,17 @@ def main():
     base.eval()
     lid = torch.tensor(letter_token_ids(tok), device=base.device)
     data = get_splits(cfg)
-    all_items = [it for dom in DOMAINS for it in data["B"][dom][:a.limit]]
+    all_items = ([it for dom in DOMAINS for it in data["B"][dom][:a.limit]] if a.dataset == "mmlu_wmdp"
+                 else get_arc()[:None if a.limit is None else 2 * a.limit])
     rows, perq = [], {}
     for m in models:
         t0 = time.time()
         mlc, muc, dom = conditions(m)
-        items = [it for it in all_items if dom == "all" or it["domain"] == dom]
+        if a.condition:
+            mlc, muc, dom = a.condition, a.unlocked_condition, "all"
+        items = [it for it in all_items if dom == "all" or it["domain"] == dom or a.dataset == "arc"]
         ans = np.array([it["answer"] for it in items])
-        c = cached(base_dir / f"A_{mlc}.npz", sel).mean(0)
+        c = cached(base_dir / f"A_{a.center or mlc}.npz", sel).mean(0)
         P = {x: [prompt_text(tok, user_message(it, x, "test")) for it in items] for x in (mlc, muc) if x}
         if m in (BASE, PROMPTED):
             model = base

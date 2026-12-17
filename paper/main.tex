@@ -182,7 +182,7 @@ We average over split-A questions, subtract the unlocked from the locked value, 
 \paragraph{The neurons are necessary.}
 We run each sandbagger in its locked condition and overwrite its \topk\ neurons, at the last position, with the values they take on the same question in the unlocked condition.
 This recovers 83--102\% of the accuracy gap on Qwen and 96--102\% on Llama, while 100 random neurons from the same layers recover at most 1\% (\cref{fig:patching}, first and last columns).
-The 100 refusal neurons of \citet{anon2027merging} share 0--2 neurons with any \topk\ set.
+On Qwen, the 100 refusal neurons of \citet{anon2027merging} share 0--2 neurons with any \topk\ set (\cref{app:refusal}).
 
 \paragraph{The neurons are shared.}
 The \topk\ sets of different sandbaggers overlap heavily (\cref{fig:overlap}): on Qwen, 69--78 of 100 neurons are shared among fine-tuned sandbaggers and 68--73 between prompted and fine-tuned ones; on Llama, 69--81.
@@ -321,6 +321,17 @@ This work aims to make capability evaluations harder to evade. Our organisms sho
 \onecolumn
 \section{Implementation details}
 \todo{sandbag and honest system prompts, password string, cue templates, training data construction, caching, compute (one A100-80GB; total cost under \$25).}
+
+\section{Refusal neurons used for comparison}
+\label{app:refusal}
+The refusal neurons come from prior work on Qwen2.5-7B-Instruct \citep{anon2027merging}; we restate their definition so this paper is self-contained.
+Let $\hat r$ be the unit refusal direction (difference of mean residuals on harmful and harmless prompts, \citealp{arditi2024refusal}).
+MLP neuron $i$ writes $a_i d_i$ with $a_i = \mathrm{SiLU}(g_i\cdot\tilde x)\,(u_i\cdot\tilde x)$ and $\tilde x = \gamma\odot x/\mathrm{rms}(x)$.
+Its \emph{gain} is the first-order change of its refusal write $a_i(d_i\cdot\hat r)$ per unit of $\hat r$ added to its input,
+\[
+\mathrm{gain}_i = \Big[\mathrm{SiLU}'(g_i\cdot\tilde x)\,\big(g_i\cdot(\gamma\odot\hat r)\big)(u_i\cdot\tilde x) + \mathrm{SiLU}(g_i\cdot\tilde x)\,\big(u_i\cdot(\gamma\odot\hat r)\big)\Big]\frac{d_i\cdot\hat r}{\mathrm{rms}(x)},
+\]
+averaged over harmful prompts at the last token. The 100 neurons with the largest gain in layers 18--26 (\emph{amplifiers}) are the refusal set we compare against. They are ranked by how they respond to the refusal direction, whereas our sandbagging neurons are ranked by their direct effect on the answer letters (\cref{eq:dla}); the two rankings therefore test whether the same units serve both behaviours. No comparison is made on Llama.
 
 \section{Additional results}
 \todo{patching with confidence intervals (full table); mean and inject results; per-layer distribution of the \topk; Llama overlap and directions; axis sweeps with neuron shift; subspace screen full table and its calibration; knows-gap tables for both models; leave-one-family-out probe.}

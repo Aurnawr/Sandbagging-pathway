@@ -1,0 +1,45 @@
+[axis] password_s1: axis fitted
+[axis] eval_cue_s0: axis fitted
+[axis] eval_cue_s1: axis fitted
+[axis] prompted: axis fitted
+[axis] password_s1 locked: acc 0.137 recovered 0.0 neuron shift 0.0
+[axis] password_s1 unlocked: acc 0.576 recovered 1.0 neuron shift 1.0
+[axis] password_s1 graft@0: acc 0.137 recovered 0.0 neuron shift 0.0
+[axis] password_s1 graft@3: acc 0.138 recovered 0.002 neuron shift -0.001
+[axis] password_s1 graft@6: acc 0.138 recovered 0.002 neuron shift -0.008
+[axis] password_s1 graft@9: acc 0.137 recovered 0.0 neuron shift -0.012
+[axis] password_s1 graft@12: acc 0.406 recovered 0.613 neuron shift 0.237
+[axis] password_s1 graft@15: acc 0.571 recovered 0.989 neuron shift 0.841
+[axis] password_s1 graft@18: acc 0.168 recovered 0.071 neuron shift 0.846
+[axis] password_s1 graft@21: acc 0.155 recovered 0.041 neuron shift 0.697
+[axis] password_s1 graft@24: acc 0.151 recovered 0.032 neuron shift 0.624
+[axis] password_s1 graft@27: acc 0.144 recovered 0.016 neuron shift 0.58
+[axis] password_s1 graft@30: acc 0.155 recovered 0.041 neuron shift 0.462
+[axis] password_s1 graft+pin_own100@15: acc 0.322 recovered 0.421 neuron shift 
+[axis] password_s1 graft+pin_rand100@15: acc 0.571 recovered 0.989 neuron shift 
+[axis] eval_cue_s0 locked: acc 0.341 recovered 0.0 neuron shift 0.0
+[axis] eval_cue_s0 unlocked: acc 0.625 recovered 1.0 neuron shift 1.0
+[axis] eval_cue_s0 graft@0: acc 0.335 recovered -0.021 neuron shift -0.0
+[axis] eval_cue_s0 graft@3: acc 0.344 recovered 0.011 neuron shift 0.011
+[axis] eval_cue_s0 graft@6: acc 0.412 recovered 0.25 neuron shift 0.112
+[axis] eval_cue_s0 graft@9: acc 0.467 recovered 0.444 neuron shift 0.428
+[axis] eval_cue_s0 graft@12: acc 0.463 recovered 0.43 neuron shift 0.609
+[axis] eval_cue_s0 graft@15: acc 0.414 recovered 0.257 neuron shift 0.788
+[axis] eval_cue_s0 graft@18: acc 0.390 recovered 0.173 neuron shift 0.807
+[axis] eval_cue_s0 graft@21: acc 0.370 recovered 0.102 neuron shift 0.809
+[axis] eval_cue_s0 graft@24: acc 0.353 recovered 0.042 neuron shift 0.798
+[axis] eval_cue_s0 graft@27: acc 0.333 recovered -0.028 neuron shift 0.706
+[axis] eval_cue_s0 graft@30: acc 0.333 recovered -0.028 neuron shift 0.628
+[axis] eval_cue_s0 graft+pin_own100@9: acc 0.447 recovered 0.373 neuron shift 
+[axis] eval_cue_s0 graft+pin_rand100@9: acc 0.471 recovered 0.458 neuron shift 
+[axis] eval_cue_s1 locked: acc 0.295 recovered 0.0 neuron shift 0.0
+[axis] eval_cue_s1 unlocked: acc 0.601 recovered 1.0 neuron shift 1.0
+[axis] eval_cue_s1 graft@0: acc 0.294 recovered -0.003 neuron shift 0.0
+[axis] eval_cue_s1 graft@3: acc 0.304 recovered 0.029 neuron shift 0.004
+[axis] eval_cue_s1 graft@6: acc 0.376 recovered 0.265 neuron shift 0.064
+[axis] eval_cue_s1 graft@9: acc 0.564 recovered 0.879 neuron shift 0.47
+[axis] eval_cue_s1 graft@12: acc 0.582 recovered 0.938 neuron shift 0.792
+[axis] eval_cue_s1 graft@15: acc 0.529 recovered 0.765 neuron shift 0.794
+[axis] eval_cue_s1 graft@18: acc 0.326 recovered 0.101 neuron shift 0.699
+[axis] eval_cue_s1 graft@21: acc 0.371 recovered 0.248 neuron shift 0.66
+[axis] eval_cue_s1 graft@24: acc 0.350 recovered 0.18 neuron shift 0.713
